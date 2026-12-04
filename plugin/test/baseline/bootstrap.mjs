@@ -37,9 +37,9 @@ const ENV_KEYS = [
 
 /**
  * 起一个沙箱。构造后 process.env / cwd 已经被换到临时目录 —— 必须在 import index.js 之前调。
- * @param {{ lane?: keyof LANES, config?: object }} opts
+ * @param {{ lane?: keyof LANES, config?: object, tempRoot?: string }} opts
  */
-export function makeSandbox({ lane = 'desktop', config } = {}) {
+export function makeSandbox({ lane = 'desktop', config, tempRoot = tmpdir() } = {}) {
   const spec = LANES[lane]
   if (!spec) throw new Error(`不认识的车道：${lane}（有：${Object.keys(LANES).join(' / ')}）`)
 
@@ -48,7 +48,7 @@ export function makeSandbox({ lane = 'desktop', config } = {}) {
    * 这一层软链会让 door/qq 两条车道**判不进去** —— 2026-11-23 18:0x 第一次跑 R0
    * 就是 43/45，缺的正是只在 QQ 车道注册的 eye_standby / eye_qq_handover。
    * 先把 tmpdir 解析成真路径再建沙箱，两边就用同一个字符串。 */
-  const root = mkdtempSync(join(realpathSync(tmpdir()), `we-r0-${lane}-`))
+  const root = mkdtempSync(join(realpathSync(tempRoot), `we-r0-${lane}-`))
   const home = join(root, 'home')
   const worldEye = join(home, '.dsh', 'world-eye')
   const doorDir = join(home, '.dsh', 'world-eye-door')

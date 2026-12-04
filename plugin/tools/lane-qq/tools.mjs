@@ -1,4 +1,6 @@
 // World Eye tool definitions. The host injects dependencies and owns registration.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { legacyMemoryReadable } from '../../kernel/memory-write-lock.mjs'
 import { refreshLegacyMemoryProjection } from '../../lib/host/memory-projection.mjs'
 
@@ -74,7 +76,18 @@ export function registerQq(tool, deps) {
   })
 }
 
-export function registerStandby(tool, deps) {
+export function registerQqSessionTools(tool, { world, cfg, say, pluginDir, standby }) {
+  const qqHome = world.root
+  const stateDir = join(qqHome, 'state')
+  registerStandby(tool, { world, cfg, say, pluginDir, standby, qqHome,
+    qqLastFile: join(stateDir, 'qq-last-message.json'),
+    qqLockFile: join(stateDir, 'qq.lock'),
+    standbyFile: join(stateDir, 'qq-standby.json'),
+  })
+  registerQqHandover(tool, join(stateDir, 'qq-handover.md'))
+}
+
+function registerStandby(tool, deps) {
   tool({
     name: 'eye_standby',
     description: '待机：QQ 班回完一句后，挂着等他的下一句（不花模型钱、上下文保留在同一个会话里）。'
@@ -86,7 +99,7 @@ export function registerStandby(tool, deps) {
       minutes: { type: 'number', description: '最多等几分钟（1–12，默认 10）' },
     },
     async execute(args) {
-      const { cfg, dirname, join, mkdirSync, pluginDir, qqHome, qqLastFile, qqLockFile, readFileSync, say, standby, standbyFile, world, writeFileSync } = deps
+      const { cfg, pluginDir, qqHome, qqLastFile, qqLockFile, say, standby, standbyFile, world } = deps
       if (standby.waiter) return { ok: false, error: '已经在待机了' }
       /* 🔥 2026-11-07 01:5x 主人：「如果 QQ 会话用了好几天，上下文会不会太过时了」——
          会。待机等于把起手那天的记忆投影和聊天背景一直挂着。所以给会话设寿命：
@@ -180,7 +193,7 @@ export function registerStandby(tool, deps) {
   })
 }
 
-export function registerQqHandover(tool, deps) {
+function registerQqHandover(tool, qqHandoverFile) {
   tool({
     name: 'eye_qq_handover',
     description: 'QQ 会话到上下文上限（250k）时写交接：把这段聊天聊到哪、说定的事、没说完的，压缩成几行。'
@@ -189,7 +202,6 @@ export function registerQqHandover(tool, deps) {
       content: { type: 'string', description: '交接正文（几行就够，别抄全文）' },
     },
     async execute(args) {
-      const { dirname, mkdirSync, qqHandoverFile, writeFileSync } = deps
       const text = String(args.content || '').trim()
       if (!text) return { ok: false, error: '没有正文' }
       try {
