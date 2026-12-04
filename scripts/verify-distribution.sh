@@ -39,6 +39,7 @@ artifact() {
       for (const path of ["NOTICE.md", "vendor/dsh-video-storyboard/LICENSE", "vendor/dsh-video-storyboard/NOTICE", "lib/vendor/bibibobo.LICENSE", "lib/vendor/dsh-soundtry.LICENSE", "lib/vendor/dsh-soundcheck.LICENSE"]) {
         if (!paths.has(path)) throw Error("missing redistribution notice: " + path)
       }
+      if (!paths.has("prompts/persona-core.md")) throw Error("missing cold-install default persona")
     }
     const path = join(dir, file.filename)
     const digest = createHash("sha256").update(readFileSync(path)).digest("hex")
