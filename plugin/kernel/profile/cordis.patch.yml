@@ -1,0 +1,44 @@
+# 世界之眼自己的 profile 补丁层。
+# 每天变的配置（模型/provider 名单）走 --patch overlay（headless-overlay.yml 等），
+# 这里只放**每一轮、门房和醒来都该有的硬约束**，避免和 overlay 互相覆盖。
+#
+# ⏱️ 2026-10-30 13:5x 主人：「你这种代码不能放后台跑吗，一定要被他卡死住吗？」
+#    病根：门房把一条 timeoutMs=300000 的 bash 当前台跑，整班几分钟拿不回控制权，
+#    主人插的话只能躺在 live.jsonl 里等，看着就像「卡死/不回话」。
+#    base 里 bash-sandbox 的 timeoutMs=60000、maxTimeoutMs=600000 —— 后者太宽。
+#    这里把**前台 bash 硬上限压到 75 秒**：超时后 tool-bash 会把它 promotion 成
+#    后台任务（promoteOnTimeout 默认开），返回 job id，会话立刻拿回控制权，
+#    下一步就能 door-live 取话 / 写日志。几分钟的活本来就该 run_in_background。
+- id: bash-sandbox
+  name: '@deepseek-ai/dsh-bash-sandbox'
+  config:
+    timeoutMs: 60000
+    maxTimeoutMs: 75000
+
+# 明确写出来（默认就是 true）：前台超时不要杀，转后台任务，别丢活。
+- id: tool-bash
+  name: '@deepseek-ai/dsh-tool-bash'
+  config:
+    promoteOnTimeout: true
+
+# 2026-11-29 02:3x 主人（反复强调）：「严禁用天数跑子代理 / 这个天数就4并发只够你自己和QQ用」。
+# 门房和醒来都用 world-eye 这个 profile；子代理默认走 euueu key2，不再继承父会话的候选。
+# 顺手修了拼写：base/desktop 里写的是 modelSelectionSettings（不在 schema 里，一直被忽略），
+# 代码实际读的是 modelSelection —— 所以这条以前从没生效过。
+- id: tool-subagent
+  name: '@deepseek-ai/dsh-tool-subagent'
+  config:
+    provider: spawn
+    toolName: subagent
+    modelSelection: true
+    agentOptions:
+      provider: euueu-deepseek-2
+      model: deepseek-flash
+- id: tool-subagent-fork
+  name: '@deepseek-ai/dsh-tool-subagent'
+  config:
+    provider: fork
+    toolName: subagent_fork
+    agentOptions:
+      provider: euueu-deepseek-2
+      model: deepseek-flash

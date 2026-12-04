@@ -1,0 +1,31 @@
+{
+  "name": "world-eye-server",
+  "version": "0.1.0",
+  "description": "世界之眼服务端：几台装了世界之眼的设备之间的会合点（设备登记 + 中转），监听 Linux VPS。",
+  "license": "MIT",
+  "type": "module",
+  "private": false,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "world-eye-server": "./src/server.mjs"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test:memory": "WORLD_EYE_REQUIRE_MEMORY_TEST=1 node --test test/memory-authority.test.mjs",
+    "test:presence": "WORLD_EYE_REQUIRE_PRESENCE_TEST=1 node --test test/presence-authority.test.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "files": [
+    "src",
+    "systemd",
+    "deploy",
+    "scripts",
+    "README.md"
+  ],
+  "dependencies": {
+    "@simplewebauthn/server": "14.1.0",
+    "ws": "8.23.1"
+  }
+}

@@ -1,0 +1,18 @@
+# ============================================================================
+# dsh-world-eye —— 世界之眼（bundle patch）
+# ----------------------------------------------------------------------------
+# 装法（本机）：
+#   ① 目录：$DSH_HOME/plugins/dsh-world-eye
+#   ② profile：ln -s ../../plugins/dsh-world-eye \
+#                $DSH_HOME/profiles/desktop/node_modules/dsh-world-eye
+#   ③ profile 的 package.json 里 dsh.profile.bundles 加上 "dsh-world-eye"
+#      （或者只在 profile 自己的 cordis.patch.yml 里加一条 insert —— 那层是热重载的）
+#   ④ 重启一次 dsh（Host 启动时才 import index.js）
+#
+# 它的用户配置**不在**这里：在 $DSH_HOME/world-eye/config.json
+# （设置页「世界之眼」/ eye_config 工具 / 直接改文件，三处同一个真相）
+# ============================================================================
+
+- insert:
+    - id: world-eye
+      name: dsh-world-eye
