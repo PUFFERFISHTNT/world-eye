@@ -1,4 +1,4 @@
-import { readdir, readFile, open, rename, rm, mkdir } from 'node:fs/promises'
+import { readdir, readFile, open, rename, rm, mkdir, statfs } from 'node:fs/promises'
 import { isIP } from 'node:net'
 import { dirname, isAbsolute } from 'node:path'
 import { arch, platform } from 'node:os'
@@ -22,7 +22,7 @@ export function authorityUrl(value) {
   return url.origin
 }
 
-const recipeNames = ['system-info', 'workspace-inventory']
+const recipeNames = ['system-info', 'workspace-inventory', 'disk-space']
 
 export function makeTaskAgent(config, { outbox, fetcher = fetch, os = platform(), localSettings } = {}) {
   const base = authorityUrl(config.url)
@@ -76,6 +76,17 @@ export function makeTaskAgent(config, { outbox, fetcher = fetch, os = platform()
     const name = job.input?.recipe
     if (job.kind !== 'recipe' || !recipes.includes(name)) throw new Error('RECIPE_NOT_APPROVED')
     if (name === 'system-info') return JSON.stringify({ platform: os, architecture: arch(), node: process.versions.node }, null, 2)
+    if (name === 'disk-space') {
+      // Inspect only the volume containing this agent's own state. The request
+      // cannot supply a path, and the result contains no paths or filenames.
+      const { blocks, bsize, bavail } = await statfs(dirname(outbox), { bigint: true })
+      if (bsize <= 0n || blocks <= 0n || bavail < 0n || bavail > blocks) throw new Error('INVALID_VOLUME_STATS')
+      return JSON.stringify({
+        volume: 'task-agent-data',
+        totalBytes: String(blocks * bsize),
+        availableBytes: String(bavail * bsize),
+      }, null, 2)
+    }
     const directory = await readdir(config.recipes[name], { withFileTypes: true })
     return JSON.stringify(directory.filter((entry) => !entry.name.startsWith('.')).slice(0, 100)
       .map((entry) => ({ name: entry.name, kind: entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : 'other' })), null, 2)

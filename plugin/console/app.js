@@ -2797,6 +2797,7 @@ function renderLocalTaskAgent(panel) {
     info.textContent = status.deviceId ? [
       '设备 ID：' + status.deviceId,
       status.recipes?.includes('system-info') ? '可读信息：系统平台、架构、Node 版本' : '',
+      status.recipes?.includes('disk-space') ? '可读磁盘：接单服务所在卷的剩余容量' : '',
       Number.isFinite(status.lastContact) ? '最近连通：' + new Date(status.lastContact).toLocaleTimeString() : '',
     ].filter(Boolean).join(' · ') : ''
     change.hidden = !enabled && status.state !== 'paused'

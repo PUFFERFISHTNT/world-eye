@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { createServer as createHttpsServer, request as httpsRequest } from 'node:https'
 import { tmpdir } from 'node:os'
@@ -11,6 +11,7 @@ import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { localTaskAgent } from '../../console/http/local-task-agent.mjs'
 import { AGENT_PREFIX, makeTaskHttp } from '../../lib/collab-task-http.mjs'
+import { submitShiftTask } from '../../lib/collab-shift-task-http.mjs'
 import { openTaskStore } from '../../lib/collab-tasks.mjs'
 import { createInstalledTaskAgent } from '../../lib/host/installed-task-agent.mjs'
 
@@ -39,7 +40,8 @@ test('desktop task permission survives a restart, fences a pause during renew, a
     const state = join(root, 'state')
     const config = join(state, 'dispatch-agent.json')
     const keyPath = join(root, 'tls.key'), certPath = join(root, 'tls.crt')
-    const store = openTaskStore(':memory:')
+    let clockOffset = 0
+    const store = openTaskStore(':memory:', { clock: () => Date.now() + clockOffset })
     let agent, center, consoleServer, release
     let renewBlock
     try {
@@ -121,13 +123,50 @@ test('desktop task permission survives a restart, fences a pause during renew, a
       assert.equal((await set(false)).status, 200)
       release.resolve()
       await waitFor(status, value => value.state === 'paused')
+      renewBlock = null
       assert.equal(store.read(pausedId).status, 'running')
       assert.equal(calls.filter(path => path === AGENT_PREFIX + '/finish').length, 1)
       await agent.close()
+      clockOffset += 60_000
+      assert.equal(store.read(pausedId).status, 'outcome-unknown')
       boot()
       assert.equal((await status()).state, 'paused')
       assert.equal((await set(true)).status, 200)
       await waitFor(status, value => value.state === 'online')
+
+      // This is a new local capability: old consent must neither advertise nor
+      // execute it. The chat proposal also needs separate approval.
+      const scope = { workspaceId: 'a'.repeat(32), runId: 'b'.repeat(32) }
+      const proposeDisk = () => submitShiftTask(store, scope, {
+        target: device.id, platform: process.platform,
+        generation: store.observedDevices()[0].generation,
+        idempotencyKey: randomUUID(), title: 'Read available disk space', recipe: 'disk-space',
+      }, { reviewReason: 'Read only the local agent volume' }).task.taskId
+      assert.throws(proposeDisk, { status: 409, code: 'TARGET_NOT_READY' })
+      await agent.close()
+      await writeConfig(device, { 'system-info': true, 'disk-space': true })
+      boot()
+      assert.equal((await status()).state, 'paused')
+      assert.equal((await set(true)).status, 200)
+      const diskOnline = await waitFor(status, value => value.state === 'online')
+      assert.deepEqual(diskOnline.recipes, ['system-info', 'disk-space'])
+      assert.ok(store.devices()[0].capabilities.includes('recipe:disk-space'))
+      const diskId = proposeDisk()
+      assert.equal(store.read(diskId).status, 'awaiting-review')
+      const starts = calls.filter(path => path === AGENT_PREFIX + '/renew').length
+      const nextPoll = calls.filter(path => path === AGENT_PREFIX + '/claim').length + 1
+      await waitFor(() => calls.filter(path => path === AGENT_PREFIX + '/claim').length, count => count >= nextPoll)
+      assert.equal(store.read(diskId).status, 'awaiting-review')
+      assert.equal(calls.filter(path => path === AGENT_PREFIX + '/renew').length, starts)
+      store.reviewShiftTask(diskId, scope, 'approve')
+      const disk = await waitFor(() => store.read(diskId), result => result.status === 'done')
+      const values = JSON.parse(disk.result)
+      const volume = await statfs(state, { bigint: true })
+      assert.deepEqual(Object.keys(values).sort(), ['availableBytes', 'totalBytes', 'volume'])
+      assert.equal(values.volume, 'task-agent-data')
+      assert.equal(BigInt(values.totalBytes), volume.bsize * volume.blocks)
+      assert.ok(BigInt(values.availableBytes) >= 0n && BigInt(values.availableBytes) <= BigInt(values.totalBytes))
+      assert.equal(store.artifact(diskId, scope).bytes.toString(), disk.result)
 
       const replacement = store.enroll({ id: 'replacement' })
       await writeConfig(replacement)

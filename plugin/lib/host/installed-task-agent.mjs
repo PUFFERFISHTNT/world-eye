@@ -7,6 +7,7 @@ const configError = () => Object.assign(new Error('本机任务授权的格式�
 const privateMode = info => (process.getuid === undefined || info.uid === process.getuid()) &&
   (process.platform === 'win32' || (info.mode & 0o077) === 0)
 const configName = 'dispatch-agent.json'
+const managedRecipes = ['system-info', 'disk-space']
 
 function readPrivate(path) {
   let fd
@@ -42,21 +43,23 @@ export function createInstalledTaskAgent(root, { fetcher, clock = Date.now } = {
     if (config === undefined) return null
     const info = lstatSync(directory)
     if (!info.isDirectory() || !privateMode(info)) throw configError()
-    // The managed desktop initially grants only the fixed, read-only system
-    // recipe. The standalone administrator CLI can opt in to other capabilities.
+    // Managed desktops grant only fixed, read-only recipes.
     if (!config || Object.keys(config).some(k => !['url', 'authorityId', 'id', 'token', 'recipes'].includes(k)) ||
         typeof config.url !== 'string' || !config.url.startsWith('https://') ||
         typeof config.id !== 'string' || !/^[a-z0-9][a-z0-9.-]{0,63}$/.test(config.id) ||
         typeof config.token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(config.token) ||
         typeof config.authorityId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(config.authorityId) ||
         !config.recipes || Array.isArray(config.recipes) || typeof config.recipes !== 'object' ||
-        Object.entries(config.recipes).some(([k, v]) => k !== 'system-info' || v !== true)) throw configError()
+        Object.entries(config.recipes).some(([k, v]) => !managedRecipes.includes(k) || v !== true)) throw configError()
     let origin
     try { origin = authorityUrl(config.url) } catch { throw configError() }
+    const recipes = managedRecipes.filter(name => config.recipes[name] === true)
     const fingerprint = createHash('sha256').update(JSON.stringify([
       origin, config.authorityId, config.id, config.token, config.recipes['system-info'] === true,
+      // Preserve approval and its receipt outbox for existing installations.
+      ...(recipes.includes('disk-space') ? ['disk-space'] : []),
     ])).digest('hex')
-    return { config, fingerprint, recipes: config.recipes['system-info'] ? ['system-info'] : [] }
+    return { config, fingerprint, recipes }
   }
 
   function explicitlyEnabled(fingerprint) {

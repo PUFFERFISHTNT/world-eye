@@ -199,7 +199,7 @@ export function registerTideReply(tool, session, env = process.env) {
       generation: { type: 'string', description: 'list 返回的目标 generation' },
       title: { type: 'string', description: '给主人看的任务名称，最多 200 字符' },
       reason: { type: 'string', description: '给主人看的提议理由，最多 1000 字符' },
-      recipe: { type: 'string', description: '目标公布的配方名，不包括 recipe: 前缀；只能与 message 二选一。system-info 为只读：Android 返回系统平台和 Android 系统版本；Mac、Windows 和 Linux 返回系统平台、处理器架构和 Node 版本。提议按目标平台描述，只承诺对应字段。' },
+      recipe: { type: 'string', description: '目标公布的配方名，不包括 recipe: 前缀；只能与 message 二选一。system-info 为只读：Android 返回系统平台和 Android 系统版本；Mac、Windows 和 Linux 返回系统平台、处理器架构和 Node 版本。disk-space 仅对公布它的目标可用，只读该设备接单服务数据所在磁盘卷的总字节和当前用户可用字节，不能查其它磁盘或清理文件。提议只承诺目标实际支持的字段与操作。' },
       message: { type: 'string', description: '回显文字，最多 4000 字符；只能与 recipe 二选一' },
     },
     async execute(args) {
