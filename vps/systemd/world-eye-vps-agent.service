@@ -1,0 +1,28 @@
+[Unit]
+Description=World Eye Linux device agent
+After=network-online.target world-eye-task-authority.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=world-eye-vps-agent
+Group=world-eye-vps-agent
+WorkingDirectory=/opt/world-eye-task-authority
+UMask=0077
+StateDirectory=world-eye-vps-agent
+StateDirectoryMode=0700
+ExecStart=/opt/node24/bin/node /opt/world-eye-task-authority/scripts/collab-dispatch.mjs agent --config /var/lib/world-eye-vps-agent/agent.json
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

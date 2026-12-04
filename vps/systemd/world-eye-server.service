@@ -1,0 +1,24 @@
+[Unit]
+Description=World Eye Server (device registry + rendezvous)
+Documentation=https://github.com/PUFFERFISHTNT/dsh-world-eye-release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/world-eye-server
+Environment=NODE_ENV=production
+EnvironmentFile=-/etc/world-eye-server/env
+ExecStart=/usr/bin/node /opt/world-eye-server/src/server.mjs --port 8091 --data /var/lib/world-eye-server --token-file /etc/world-eye-server/token
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/world-eye-server
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

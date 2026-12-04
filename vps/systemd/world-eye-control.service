@@ -1,0 +1,25 @@
+[Unit]
+Description=World Eye owner console
+After=network.target nginx.service
+
+[Service]
+Type=simple
+User=world-eye-control
+Group=www-data
+# Use the account and reverse-proxy group for your distribution.
+UMask=0077
+RuntimeDirectory=world-eye-control
+RuntimeDirectoryMode=0750
+StateDirectory=world-eye-owner-auth
+StateDirectoryMode=0700
+ExecStart=/usr/bin/node /opt/world-eye-control/src/control/owner.mjs /etc/world-eye-control/owner.json /run/world-eye-control/app.sock
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

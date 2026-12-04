@@ -1,0 +1,28 @@
+[Unit]
+Description=World Eye VPS DSH session host
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=world-eye-vps-dsh
+Group=world-eye-vps-dsh
+StateDirectory=world-eye-vps-dsh
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/world-eye-vps-dsh/current
+ExecStartPre=/usr/bin/node /usr/local/libexec/world-eye-wait-pairing.mjs --check-token /var/lib/world-eye-vps-dsh/current/world-eye/state/console-token.txt
+ExecStart=/usr/bin/node /var/lib/world-eye-vps-dsh/current/start-world-eye.mjs --console-port 8796 --dsh-port 47865 --pairing-port 47866 --enable-pairing
+ExecStartPost=/usr/bin/node /usr/local/libexec/world-eye-wait-pairing.mjs 8796 /var/lib/world-eye-vps-dsh/current/world-eye/state/console-token.txt
+TimeoutStartSec=115s
+TimeoutStopSec=25s
+KillMode=mixed
+Restart=on-failure
+RestartSec=10s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

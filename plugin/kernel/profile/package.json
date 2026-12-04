@@ -1,0 +1,15 @@
+{
+  "name": "dsh-profile-world-eye",
+  "private": true,
+  "description": "世界之眼自己的 headless 内核配置：只提供 profile，不复制内核代码。",
+  "dependencies": {},
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-headless"
+      ],
+      "patchReload": "startup"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>世界之眼 · 手机登录</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/auth.js" defer></script>
+<script src="/app-auth.js" defer></script>
+</head>
+<body>
+<main class="app-consent">
+<a class="brand" href="/"><span aria-hidden="true">◉</span><span>世界之眼<small>个人总控台</small></span></a>
+<h1>手机登录</h1>
+<section class="card">
+  <h2 id="app-label">读取登录请求</h2>
+  <p id="app-scope" hidden>允许这个 App 查看你在总控台上的设备名称、状态和最近上线时间。</p>
+  <p id="app-status" role="status">正在确认请求。</p>
+  <div class="app-consent-actions">
+    <button id="app-login" type="button" hidden>使用通行密钥登录</button>
+    <button id="app-approve" type="button" hidden>允许读取设备目录</button>
+    <a id="app-return" hidden rel="noreferrer noopener" target="_blank">返回世界之眼 App</a>
+  </div>
+</section>
+</main>
+</body>
+</html>

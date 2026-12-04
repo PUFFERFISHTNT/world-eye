@@ -1,0 +1,16 @@
+{
+  "owner": "example-owner",
+  "authority": "console.example.invalid",
+  "heartbeatDir": "/var/lib/world-eye-server/devices",
+  "stateDir": "/var/lib/world-eye-owner-https-data",
+  "devices": [
+    { "id": "example-mac", "name": "Mac", "platform": "darwin", "sources": [] },
+    { "id": "example-windows", "name": "Windows", "platform": "win32", "sources": [] },
+    { "id": "example-phone", "name": "手机", "platform": "android", "sources": [] },
+    { "id": "example-vps", "name": "VPS", "platform": "linux", "sources": [], "local": true }
+  ],
+  "passkeys": {
+    "origin": "https://console.example.invalid",
+    "file": "/var/lib/world-eye-owner-https-auth/passkeys.sqlite"
+  }
+}

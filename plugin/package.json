@@ -1,0 +1,66 @@
+{
+  "name": "dsh-world-eye",
+  "version": "0.1.15",
+  "description": "世界之眼：用于 DSH 的自托管协作插件，提供设备配对、任务、记忆与本机控制台。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "world-eye",
+    "memory",
+    "bilibili",
+    "agent"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./memory-authority": "./kernel/hub/authority.mjs",
+    "./presence-authority": "./kernel/hub/presence-service.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "cli.mjs",
+    "console",
+    "bin",
+    "vendor",
+    "NOTICE.md",
+    "lib",
+    "kernel",
+    "tools",
+    "prompts",
+    "house",
+    "README.md",
+    "docs",
+    "scripts"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-settings-plugins"
+      ]
+    }
+  },
+  "dependencies": {
+    "@larksuiteoapi/node-sdk": "^1.76.0",
+    "node-forge": "1.4.4",
+    "qrcode": "^1.5.4",
+    "spessasynth_core": "^4.4.9",
+    "ws": "8.23.1",
+    "yaml": "2.9.1"
+  }
+}

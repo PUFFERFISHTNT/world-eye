@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>世界之眼 · 总控台</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./auth.js" defer></script>
+<script src="./view.js" defer></script>
+</head>
+<body>
+<div class="shell">
+<aside><a class="brand" href="#overview"><span aria-hidden="true">◉</span><span>世界之眼<small>个人总控台</small></span></a>
+<nav aria-label="总控台">
+<a href="#overview">总览</a><a href="#tasks">协同任务</a><a href="#memory">共享记忆</a><a href="#access">连接与安全</a>
+</nav>
+<h2 class="nav-heading">切换设备</h2>
+<nav id="device-nav" aria-label="设备"></nav>
+</aside>
+<main><div class="toolbar"><p id="network" role="status">正在连接服务器</p><button id="refresh" type="button">刷新</button></div>
+<div id="page" aria-live="polite"><h1>总览</h1><p>正在读取设备目录。</p></div>
+</main>
+</div>
+</body>
+</html>

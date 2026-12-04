@@ -1,0 +1,13 @@
+[Unit]
+Description=World Eye VPS session invitation issuer
+
+[Service]
+User=world-eye-vps-dsh
+Group=world-eye-vps-dsh
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+ExecStart=/opt/node24/bin/node /opt/world-eye-owner-https/scripts/serve-session-invite.mjs 8796 /var/lib/world-eye-vps-dsh/current/world-eye/state/console-token.txt

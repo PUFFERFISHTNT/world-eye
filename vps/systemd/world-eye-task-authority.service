@@ -1,0 +1,32 @@
+[Unit]
+Description=World Eye task and device authority
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=world-eye-task-authority
+Group=world-eye-task-console
+WorkingDirectory=/opt/world-eye-task-authority
+UMask=0077
+StateDirectory=world-eye-task-authority
+StateDirectoryMode=0700
+RuntimeDirectory=world-eye-task-authority
+RuntimeDirectoryMode=0750
+LoadCredential=admin-token:/etc/world-eye-task-authority/admin-token
+Environment=NODE_ENV=production
+Environment=WORLD_EYE_DISPATCH=1
+# Set the dedicated console group's numeric GID here. Only the WebAuthn
+# application needs that group as a supplementary group; nginx does not.
+EnvironmentFile=/etc/world-eye-task-authority/env
+ExecStart=/opt/node24/bin/node /opt/world-eye-task-authority/src/server.mjs --host 127.0.0.1 --port 8093 --data /var/lib/world-eye-task-authority --token-file %d/admin-token
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
