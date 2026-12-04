@@ -47,7 +47,7 @@ import { registerArchive, registerWrite, registerRead, registerChatlog, register
 import { registerCap, registerDigest, registerBudget, registerFeel, registerConfig, registerModel, registerReload } from './tools/settings/tools.mjs'
 import { registerPrecheck, registerPublish, registerUpload, registerVideo } from './tools/media-publish/tools.mjs'
 import { registerPush, registerComms, registerFeishu } from './tools/channels/tools.mjs'
-import { registerQq, registerStandby, registerQqHandover } from './tools/lane-qq/tools.mjs'
+import { registerQq, registerQqSessionTools } from './tools/lane-qq/tools.mjs'
 import { registerScreen, registerWorld } from './tools/world/tools.mjs'
 import { registerSync, registerWin, registerLease, registerMesh, registerHost } from './tools/collaboration/tools.mjs'
 import { registerPlanWake, registerWake } from './tools/lane-wake/tools.mjs'
@@ -348,10 +348,6 @@ export function apply(ctx) {
     get pluginDir() { return pluginDir },
     get poseIndexStatus() { return poseIndexStatus },
     get precheck() { return precheck },
-    get qqHandoverFile() { return qqHandoverFile },
-    get qqHome() { return qqHome },
-    get qqLastFile() { return qqLastFile },
-    get qqLockFile() { return qqLockFile },
     get readContextTokens() { return readContextTokens },
     get readFileSync() { return readFileSync },
     get readLanPeers() { return readLanPeers },
@@ -376,8 +372,6 @@ export function apply(ctx) {
     get sfx() { return sfx },
     get spawnContinuation() { return spawnContinuation },
     get stampEffort() { return stampEffort },
-    get standby() { return standby },
-    get standbyFile() { return standbyFile },
     get statSync() { return statSync },
     get taskAuthority() { return taskAuthority },
     get toneHint() { return (text) => toneHint(text, world.root) },
@@ -559,18 +553,7 @@ export function apply(ctx) {
      · 等到 timeout → 你自己决定：继续待机、主动找他一句（eye_qq）、还是收工；
      · 返回 standdown（旧机制，飞书要起班；2026-11-11 起不再发）→ 只静默，不写交接、不收工，
        这个窗口和上下文要留着（主人：「起班了我们现在这里的会话得保留」）。 */
-  if (isQqLane) {
-    const qqHome = process.env.WORLD_EYE_HOME || join(process.env.HOME || '', '.dsh', 'world-eye')
-    const standbyFile = join(qqHome, 'state', 'qq-standby.json')
-    const qqLockFile = join(qqHome, 'state', 'qq.lock')
-    /* 最后一次「他跟我说话」的时刻：会话寿命按这个算（闲 24h 才换班，聊天能续命） */
-    const qqLastFile = join(qqHome, 'state', 'qq-last-message.json')
-    registerStandby(tool, toolDeps)
-
-    /* 上下文到线（250k）时的自动交接：把这段聊天压成几行，下一班接上；主人看不见这个过程。 */
-    const qqHandoverFile = join(process.env.WORLD_EYE_HOME || join(process.env.HOME || '', '.dsh', 'world-eye'), 'state', 'qq-handover.md')
-    registerQqHandover(tool, toolDeps)
-  }
+  if (isQqLane) registerQqSessionTools(tool, { world, cfg, say, pluginDir, standby })
 
   registerFeishu(tool, toolDeps)
   registerTideReply(tool, tide)

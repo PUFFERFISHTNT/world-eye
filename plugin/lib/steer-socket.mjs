@@ -31,7 +31,7 @@ function socketAlive(p) {
  * @param {string} [opts.logFile]  追加一行存取记录（和老的 steer.log 同格式）
  * @returns {{ socketPath:string, close:()=>void }}
  */
-export function startSteerSocket({ socketPath, onText, log = () => {}, logFile = '' }) {
+export function startSteerSocket({ socketPath, onText, log = () => {}, logFile = '', allowStandbyControl = false }) {
   if (!socketPath || typeof onText !== 'function') throw new Error('startSteerSocket: 要 socketPath + onText')
   mkdirSync(dirname(socketPath), { recursive: true })
   const state = { closed: false, owned: false, retry: null }
@@ -40,7 +40,13 @@ export function startSteerSocket({ socketPath, onText, log = () => {}, logFile =
     let req
     try { req = JSON.parse(line) } catch { return { ok: false, error: 'bad-json' } }
     const text = String(req?.text || '').trim()
-    if (!text && !req?.tide) return { ok: false, error: 'empty' }
+    const hasControl = req && (Object.hasOwn(req, 'rotate') || Object.hasOwn(req, 'standdown'))
+    const rotate = req?.rotate === true && !Object.hasOwn(req, 'standdown')
+    const standdown = req?.standdown === true && !Object.hasOwn(req, 'rotate')
+    if (hasControl && (!allowStandbyControl || req.tide || (!rotate && !standdown))) {
+      return { ok: false, error: 'invalid-standby-control' }
+    }
+    if (!text && !req?.tide && !hasControl) return { ok: false, error: 'empty' }
     let out
     try {
       out = await onText(text, req)

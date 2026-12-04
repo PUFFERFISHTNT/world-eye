@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { startSteerSocket } from '../steer-socket.mjs'
 import { formatTideMessage } from './presence-attendant.mjs'
@@ -31,8 +31,7 @@ export function startSteer(ctx, { say, sockets = [], standby = null, tide = null
   }
   /* QQ 线的会话寿命按「最后一句他跟我说的话」算（2026-11-07 02:19 主人：「聊天续命，
      除非没有聊天信息 24 小时才换」）。这里就是所有 QQ 话的入口，记一笔。 */
-  const qqLastFile = join(process.env.WORLD_EYE_HOME || join(process.env.HOME || '', '.dsh', 'world-eye'), 'state', 'qq-last-message.json')
-  const markQqMessage = (text) => {
+  const markQqMessage = (qqLastFile, text) => {
     try { writeFileSync(qqLastFile, JSON.stringify({ at: Date.now(), chars: String(text || '').length }), 'utf8') } catch { /* 记不下就退回按起班算 */ }
   }
   const steerOne = async (text, req) => {
@@ -82,11 +81,14 @@ export function startSteer(ctx, { say, sockets = [], standby = null, tide = null
   }
   const handles = []
   for (const sock of [...new Set(sockets)].filter(Boolean)) {
+    const qq = basename(sock) === 'qq-steer.sock'
+    const qqLastFile = qq ? join(dirname(sock), 'qq-last-message.json') : null
     try {
       handles.push(startSteerSocket({
         socketPath: sock,
+        allowStandbyControl: qq && !tideOnly,
         logFile: join(dirname(sock), 'steer.log'),
-        onText: /qq-steer/.test(sock) ? (text, req) => { if (!req?.standdown && !req?.rotate && text) markQqMessage(text); return steerOne(text, req) } : steerOne,
+        onText: qq ? (text, req) => { if (!req?.standdown && !req?.rotate && text) markQqMessage(qqLastFile, text); return steerOne(text, req) } : steerOne,
         log: (e) => {
           if (e?.event === 'listen') say(`插话通道在听：${e.socketPath}`)
           else if (e?.event === 'already-listening') say(`插话通道已被占用（不抢）：${e.socketPath}`)
