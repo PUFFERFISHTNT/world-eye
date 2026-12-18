@@ -29,6 +29,7 @@ import { writeProjection } from './project.mjs'
 import { buildTagIndex, normalizeTags, tagKey, tagNotes } from './tags.mjs'
 import { hasAnswerNumber, isStateQuery, retentionOf, wantsNumber, freshnessOf } from './memory-rank.mjs'
 import { memoryFullMarkdown } from './memory-doc.mjs'
+import { BM25_WEIGHT, cosine, loadVectors, normalizeCosine, SEM_FLOOR, SEM_WEIGHT } from './semantic.mjs'
 
 export const KINDS = ['insight', 'note', 'question', 'correction', 'preference', 'world']
 export const EVIDENCE = ['witnessed', 'relayed', 'inferred', 'unknown']
@@ -36,6 +37,8 @@ export const EVIDENCE = ['witnessed', 'relayed', 'inferred', 'unknown']
 const BM25_K1 = 1.2
 const BM25_B = 0.75
 const DECAY_HALF_DAYS = 45
+/** FTS 命中给的名次加成上限（乘性，最多 +15%；实测 RRF 会掉 hit@1，所以只做轻加成） */
+const FTS_BOOST = 0.15
 
 /* ── 事实键：只在明确给且像「对象.方面」时才算；绝不从正文猜 ───────────── */
 const GENERIC_KEY_TAIL = ['内容', '相关', '其他', '其它', '的事', '记录', '情况', '事项', '东西', '事情', '杂项', '各种', '综合']
@@ -386,6 +389,45 @@ export function createStore({ home, pluginDir = '' }) {
       return !(since && ts < since)
     })
 
+    /* ── 语义召回（能力舱 semantic-recall）：调用方带了查询向量、本地又有向量缓存才走；
+     *    没给 / 没缓存 / 模型不在 → sem=null，下面完全按原 BM25 走（静默降级）。
+     *    混分：0.6 × BM25 归一 + 0.4 × 余弦归一（BM25_WEIGHT / SEM_WEIGHT），之后照旧乘留存/来源/情绪。 ── */
+    const qv = opts.queryVector instanceof Float32Array
+      ? opts.queryVector
+      : (Array.isArray(opts.queryVector) && opts.queryVector.length ? Float32Array.from(opts.queryVector) : null)
+    let sem = null
+    if (qv && qv.length) {
+      try {
+        const cache = loadVectors(home)
+        if (cache && cache.dim === qv.length && cache.items.size) {
+          const scores = new Map()
+          for (const r of rows) {
+            const e = cache.items.get(r.id)
+            if (e && e.v && e.v.length === qv.length) scores.set(r.id, cosine(qv, e.v))
+          }
+          if (scores.size) sem = { scores, model: cache.model, dim: cache.dim }
+        }
+      } catch { sem = null }
+    }
+    const semScore = (r) => (sem ? (sem.scores.get(r.id) ?? -1) : -1)
+    const semHit = (r) => Boolean(sem) && semScore(r) >= SEM_FLOOR
+    const semWeight = sem ? SEM_WEIGHT : 0
+    /* 第三路候选（FTS5）由工具层按能力舱 fts-index 传进来。
+     * 实测（2474 条真记忆副本，40 条查询）：三路 RRF 名次融合会把 BM25 的强字面命中压平，
+     * hit@1 33/40 → 20/40、只 FTS+BM25 两路 RRF 掉到 10/40 —— 所以 FTS **不改写主排序**，
+     * 只做两件事：① 分层预筛时把 FTS 命中算作候选；② 给 FTS 命中的记录一个很轻的名次加成
+     * （×(1 + FTS_BOOST·名次因子)，最多 +15%）。BM25 没分的（被预筛切掉的不算）给 0.25 底分。 */
+    const ftsIds = Array.isArray(opts.ftsIds) ? opts.ftsIds.filter((id) => typeof id === 'string' && id) : null
+    const ftsRank = ftsIds && ftsIds.length ? new Map(ftsIds.slice(0, 60).map((id, i) => [id, i])) : null
+    const useFts = Boolean(ftsRank && ftsRank.size)
+    const ftsBoost = Number.isFinite(Number(opts.ftsBoost)) ? Math.max(0, Math.min(1, Number(opts.ftsBoost))) : FTS_BOOST
+    const ftsFactor = (r) => {
+      if (!ftsRank) return 0
+      const i = ftsRank.get(r.id)
+      return i === undefined ? 0 : Math.max(0, 1 - i / 60)
+    }
+    const MODE = sem ? 'hybrid-local' : 'bm25-local'
+
     const baseToks = tokenize(query)
     const toks = expandQueryTokens(query, baseToks)
     const cap = Math.max(1, Math.min(limit, 50))
@@ -402,7 +444,7 @@ export function createStore({ home, pluginDir = '' }) {
       bumpHits(picked.map((x) => x.r.id))
       logActivation(picked.map((x) => x.r.id), 'recall')
       return {
-        ok: true, query, mode: 'bm25-local', total: scored.length, returned: out.records.length,
+        ok: true, query, mode: MODE, total: scored.length, returned: out.records.length,
         archivedTotal, supersededHidden, records: out.records,
         ...(out.truncated ? { truncatedByChars: true } : {}),
         ...(out.records.length ? {} : { note: '没检索到。可以换词，或 deep=true 翻归档。' }),
@@ -428,6 +470,8 @@ export function createStore({ home, pluginDir = '' }) {
           const hay = `${r.gist || ''} ${(r.tags || []).join(' ')} ${r.why || ''} ${r.title || ''} ${r.detail || ''}`.toLowerCase()
           ok = toks.some((t) => hay.includes(t))
         }
+        if (!ok && semHit(r)) ok = true
+        if (!ok && ftsRank && ftsRank.has(r.id)) ok = true
         if (ok) keep.push(r); else rest.push(r)
       }
       if (keep.length < MIN_CAND) {
@@ -449,7 +493,7 @@ export function createStore({ home, pluginDir = '' }) {
       return { r, tf: d.tf, len: d.len }
     })
     if (!docs.length) {
-      return { ok: true, query, mode: 'bm25-local', total: 0, archivedTotal, supersededHidden, returned: 0, records: [], note: '这个范围里没有记录。' }
+      return { ok: true, query, mode: MODE, total: 0, archivedTotal, supersededHidden, returned: 0, records: [], note: '这个范围里没有记录。' }
     }
     const avgLen = docs.reduce((a, d) => a + d.len, 0) / docs.length || 1
     const df = new Map()
@@ -469,7 +513,7 @@ export function createStore({ home, pluginDir = '' }) {
       return { r: d.r, base, hit, age }
     })
 
-    if (tiered && bmRows.filter((x) => x.base > 0).length < 2) {
+    if (tiered && bmRows.filter((x) => x.base > 0 || semHit(x.r)).length < 2) {
       const res = recall({ ...opts, tag, kind, limit, days, before: opts.before, after: opts.after, deep, full, maxChars, tune: { ...(opts.tune || {}), tiered: false } })
       if (res?.recallMeta?.tiered) res.recallMeta.tiered.escalated = true
       return res
@@ -477,9 +521,16 @@ export function createStore({ home, pluginDir = '' }) {
 
     const maxBase = bmRows.reduce((m, x) => Math.max(m, x.base), 0) || 1
     const scored = bmRows
-      .filter((x) => x.base > 0)
+      .filter((x) => x.base > 0 || semHit(x.r) || ftsFactor(x.r) > 0)
       .map((x) => {
         const baseN = x.base / maxBase
+        // 语义混分：0.6 BM25 归一 + 0.4 余弦归一；纯 BM25 时 evidence 就是 baseN
+        const sim = sem ? semScore(x.r) : -1
+        const semN = sem ? normalizeCosine(sim) : 0
+        let evidence = sem ? BM25_WEIGHT * baseN + SEM_WEIGHT * semN : baseN
+        // FTS 只给温和加成，不改写主排序（见上）
+        const fN = ftsFactor(x.r)
+        if (fN > 0) evidence = evidence > 0 ? evidence * (1 + ftsBoost * fN) : 0.25 * fN
         // 留存强度：长期事实不衰减；反之 exp(-age/S)，S 吃 salience/shape/emotion/activation
         const h = hitsTable[x.r.id]
         const ageDays = opts.tune?.strength === false
@@ -488,8 +539,10 @@ export function createStore({ home, pluginDir = '' }) {
         const retention = ageDays === null
           ? Math.exp(-x.age / DECAY_HALF_DAYS)
           : retentionOf(x.r, { ageDays, hits: h?.n || 0 })
-        return { ...x, baseN, score: baseN * retention }
+        return { ...x, baseN, semN, score: evidence * retention }
       })
+      /* 纯语义（BM25=0）进来的要过两道闸：余弦高于地板，混分后还要够 0.12，别让噪声借道 */
+      .filter((x) => x.base > 0 || x.score > 0.12)
 
     for (const x of scored) {
       const imp = Number.isFinite(Number(x.r.importance)) ? Number(x.r.importance) : 0.5
@@ -531,10 +584,16 @@ export function createStore({ home, pluginDir = '' }) {
     bumpHits(picked.map((x) => x.r.id))
     logActivation(picked.map((x) => x.r.id), 'recall')
     return {
-      ok: true, query, mode: 'bm25-local',
+      ok: true, query, mode: MODE,
       total: scored.length, returned: out.records.length,
       archivedTotal, supersededHidden,
-      ...(tiered ? { recallMeta: { tiered } } : {}),
+      ...((tiered || sem || useFts) ? {
+        recallMeta: {
+          ...(tiered ? { tiered } : {}),
+          ...(sem ? { semantic: { model: sem.model, weight: semWeight, pool: sem.scores.size } } : {}),
+          ...(useFts ? { fts: { hits: ftsIds.length, boost: ftsBoost } } : {}),
+        },
+      } : {}),
       records: out.records,
       ...(out.truncated ? { truncatedByChars: true } : {}),
       ...(out.records.length ? {} : { note: '没检索到。可以换词，或 deep=true 翻归档。' }),

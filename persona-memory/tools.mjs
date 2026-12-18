@@ -17,6 +17,8 @@ import { buildStarMap } from './lib/starmap.mjs'
 import * as caps from './lib/capabilities.mjs'
 import * as growth from './lib/growth.mjs'
 import { degradeRecall } from './lib/degrade-search.mjs'
+import { embedQuery, loadVectors } from './lib/semantic.mjs'
+import { ensureFts, searchFts } from './lib/fts.mjs'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -99,6 +101,9 @@ export function registerPersonaMemoryTools(ctx, deps) {
     description: '向记忆库查过去的事实、细节和更正。BM25 字面命中（gist/tags/why/title/detail 加权 + IDF）× 留存强度（长期事实不衰减）'
       + ' × 来源可信度（推断降权、转述轻降）+ 共用 tag 联想 + 问数字/问现状微调；默认不返回已被取代的旧事实。'
       + '默认查热库，deep=true 连归档和旧版本一起翻；0 条时（能力舱 degrade-search 开着）会砍虚词再试一次。'
+      + '能力舱 semantic-recall 开着且本地向量索引在（memory/vectors.json）时，字面分再和本地 embedding 相似度按 0.6/0.4 混分；'
+      + '拿不到查询向量就静默退回纯 BM25。'
+      + '能力舱 fts-index 开着且 memory/index.sqlite 在时，FTS5 候选并入候选集并给一点名次加成（最多 +15%，不改写主排序）。'
       + 'tag 只在这个标签里找（前后缀宽松匹配）；kind 只找某一类；days 只看最近 N 天；full=true 给整条 detail/why；maxChars 控制返回量。',
     parameters: {
       query: { type: 'string', description: '想回忆什么' },
@@ -120,13 +125,33 @@ export function registerPersonaMemoryTools(ctx, deps) {
         before: args.before, after: args.after, deep: args.deep === true,
         full: args.full === true, maxChars: args.maxChars, domain: args.domain,
       }
+      /* 能力舱 semantic-recall：开着才 embedding 查询；Ollama 不在 / 没模型 / 没建索引
+       * 都只是不加 queryVector（静默退回纯 BM25），不影响召回本身。 */
+      if (query.trim() && caps.on('semantic-recall', home) && loadVectors(home)) {
+        try {
+          const qv = await embedQuery(query, caps.readCfg(home))
+          if (qv) opts.queryVector = qv
+        } catch { /* 静默降级 */ }
+      }
+      /* 能力舱 fts-index：索引过期先增量补（60s 节流），再拿第三路候选（按 bm25 排好的 id） */
+      if (query.trim() && caps.on('fts-index', home)) {
+        try {
+          if (ensureFts(home, store.all({ deep: true }))) {
+            const hits = searchFts(home, query, { limit: 60, kind: args.kind || '', days: Number(args.days) || 0, tag: args.tag || '' })
+            if (hits && hits.length) opts.ftsIds = hits.map((h) => h.id)
+          }
+        } catch { /* node:sqlite 不在 / 索引坏了 → 退回 BM25 / 语义两路 */ }
+      }
       const enabled = caps.on('degrade-search', home)
       const { result } = await degradeRecall({
         query, opts,
-        recall: (q, o) => store.recall({ ...o, query: q }),
+        /* 降级后是另一句 query 了，原来的查询向量不再对得上，去掉它重按字面搜 */
+        recall: (q, o) => store.recall({ ...o, query: q, ...(q !== query ? { queryVector: null, ftsIds: null } : {}) }),
         enabled,
         onUsed: (n) => caps.markUsed('degrade-search', `recall ${n} hits`, home),
       })
+      if (result?.recallMeta?.semantic) caps.markUsed('semantic-recall', `recall: ${query.slice(0, 24)}`, home)
+      if (result?.recallMeta?.fts) caps.markUsed('fts-index', `recall: ${query.slice(0, 24)}`, home)
       return result
     },
   })

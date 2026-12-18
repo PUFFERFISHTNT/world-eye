@@ -34,6 +34,11 @@
   × 留存强度（长期事实不衰减；`exp(-age/S)` 吃重要度/情绪/形状/回捞次数）
   × 来源可信度（推断 0.78 / 转述 0.92）+ 重要度情绪 + 共用 tag 联想 + 问数字/问现状微调。
   默认**不返回已被取代的旧事实**，`deep=true` 才翻归档和旧版本；0 条时能力舱 `degrade-search` 会砍虚词再试。
+  能力舱 `semantic-recall` 开着且本地向量索引在（`memory/vectors.json`）时，字面分再和本地
+  embedding（Ollama `qwen3-embedding:0.6b`）相似度按 0.6/0.4 混分；拿不到查询向量就静默退回纯 BM25。
+  能力舱 `fts-index` 开着且 `memory/index.sqlite` 在时，第三路 FTS5 候选并入候选集，
+  给 FTS 命中的记录一个很轻的名次加成（最多 +15%，不改写主排序；实测三路 RRF 会把
+  BM25 的强字面命中压平，hit@1 从 33/40 掉到 20/40，所以不采用）；索引过期按 60 秒节流增量补建。
 - **归档**：按状态判——长期事实 / pinned / 已压进粗条 / 最近 120 天内被真回捞 ≥2 次都不沉底；
   搬走只挪进 `memory/archive/`，`deep=true` 或 `eye_commit action=read` 随时能找回来。
 
@@ -95,6 +100,8 @@ state/growth.json / growth-history.jsonl   长势
 state/recall-hits.json           每条被回捞几次 + 最近一次
 state/memory-activation.jsonl    激活记录（大脑图点亮）
 state/capability-usage.json      能力舱最近使用
+memory/vectors.json + vectors.bin  语义召回向量索引（派生层，删了能重建；semantic-recall 用）
+memory/index.sqlite               SQLite FTS5 全文索引（派生层，删了能重建；fts-index 用）
 config.json                      默认配置 + 能力舱开关
 worldview/claims.jsonl           世界观判断
 ```
@@ -123,6 +130,8 @@ worldview/claims.jsonl           世界观判断
 
 ```sh
 node scripts/memory-index.mjs [--days 120] [--no-archive]   # 归档 + 重建索引
+node scripts/semantic-index.mjs [--full] [--check]          # 语义向量索引：增量重建 / 只看状态
+node scripts/fts-index.mjs [--rebuild] [--stats] [--query "词"]  # SQLite FTS5 索引：增量 / 重建 / 查询
 node console/server.mjs                                    # 控制台
 ```
 
@@ -130,4 +139,5 @@ node console/server.mjs                                    # 控制台
 
 MIT（见仓库根 `LICENSE`）。`lib/identity.mjs`、`lib/mood.mjs`、`lib/worldview.mjs`、
 `lib/memory-rank.mjs`、`lib/neuron.mjs`、`lib/growth.mjs`、`lib/capabilities.mjs` 等
-来自世界之眼公开仓的同一套源码。
+来自世界之眼公开仓的同一套源码；`lib/semantic.mjs`（本地向量索引 + 0.6/0.4 混分）为
+能力舱 `semantic-recall` 新增。
