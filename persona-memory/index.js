@@ -1,0 +1,57 @@
+/**
+ * dsh-world-eye-persona-memory —— 世界之眼 · 人格记忆子系统插件（Host 半端）
+ * ============================================================================
+ * 只做人格 + 记忆这两套：
+ *   记忆  eye_remember / eye_recall / eye_archive     只追加的记忆库、召回、归档
+ *   文档  eye_write / eye_read / eye_self             简报/日记/信 + 自我文档
+ *   其他  eye_claim / eye_feel / eye_state / eye_persona
+ *   人格  self/ 文件 + prompts/persona-core.md（每轮人格卡）+ 连续性链（identity）
+ *   星图  控制台「记忆星图」：记忆 / 事实链 / 世界观
+ *
+ * 人格系统默认不启用：控制台「人格」页的「启动人格系统」按钮（或 eye_persona action=start）
+ * 会建 self/ 模板、登记第一条连续性链、把 state/persona.json 的 enabled 置 true；
+ * 启用之后才把人格卡作为 systemPrompt section 注入会话。
+ *
+ * 数据目录：$PERSONA_MEMORY_HOME（默认 ~/.dsh/persona-memory；
+ *          设了 WORLD_EYE_HOME 且没设 PERSONA_MEMORY_HOME 时跟着它）。
+ * 控制台：node console/server.mjs → http://127.0.0.1:8793
+ * ============================================================================
+ */
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createStore } from './lib/store.mjs'
+import { personaCard, personaStatus } from './lib/persona.mjs'
+import { registerPersonaMemoryTools } from './tools.mjs'
+
+export const name = 'world-eye-persona-memory'
+export const inject = ['tools']
+
+const pluginDir = dirname(fileURLToPath(import.meta.url))
+
+export function resolveHome() {
+  if (process.env.PERSONA_MEMORY_HOME) return process.env.PERSONA_MEMORY_HOME
+  if (process.env.WORLD_EYE_HOME) return process.env.WORLD_EYE_HOME
+  return join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'persona-memory')
+}
+
+export function apply(ctx) {
+  const say = (msg) => { try { ctx.logger?.info?.(`[persona-memory] ${msg}`) } catch { /* 宿主 logger 不在就算了 */ } }
+  const home = resolveHome()
+  const store = createStore({ home })
+  registerPersonaMemoryTools(ctx, { home, store, pluginDir, say })
+  say(`人格记忆子系统已加载（数据目录 ${home}）`)
+
+  /* 人格卡注入：只有「启动人格系统」之后才有字。text 是函数，按钮一按就生效。 */
+  try {
+    if (typeof ctx.inject === 'function') {
+      ctx.inject(['systemPrompt'], (sctx) => {
+        sctx.effect(() => sctx.systemPrompt.section({
+          name: 'world-eye-persona-memory:persona',
+          order: 900,
+          text: () => (personaStatus({ home, pluginDir }).enabled ? personaCard({ home, pluginDir }) : ''),
+        }), 'persona-memory.personaPrompt')
+      })
+    }
+  } catch (e) { say(`systemPrompt 注入没挂上：${e?.message || e}`) }
+}
