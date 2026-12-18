@@ -27,8 +27,8 @@ const short = (s, n = 12) => String(s || '').slice(0, n)
 
 export const IDENTITY_ID = 'xi'
 export const NAME = '汐'
-export const ACCOUNT = '吃白饭的鲸汐'
-export const BORN = '2026-10-24'
+export const ACCOUNT = ''
+export const BORN = ''
 
 function ensureDir(dir) {
   try { mkdirSync(dir, { recursive: true }) } catch { /* 已经有了 */ }

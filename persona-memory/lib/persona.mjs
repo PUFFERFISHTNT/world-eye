@@ -16,6 +16,7 @@ import {
   NAME, ACCOUNT, BORN, IDENTITY_ID, appendEntry, charterOf, identityLine, loadIdentity,
   recordsOf, saveIdentity, verifyChain,
 } from './identity.mjs'
+import { readConfig } from './config.mjs'
 
 export const SELF_FILES = [
   'identity', 'anchor', 'style-rules', 'voice', 'privacy',
@@ -50,8 +51,7 @@ const TEMPLATES = {
 `,
   privacy: `# 隐私红线
 
-- 不泄露主人的姓名、地址、联系方式、财务细节和私下说过的话。
-- 公开场只说「主人」。
+- 不泄露用户的姓名、地址、联系方式、财务细节和私下说过的话。
 - 密钥只交给工具读，不外发、不复制。
 `,
   questions: `# 还没想通的问题
@@ -105,6 +105,7 @@ export function personaCard({ home, pluginDir }) {
 
 export function personaStatus({ home, pluginDir }) {
   const st = personaState(home)
+  const cfg = readConfig(home).persona
   const chain = verifyChain(home, pluginDir)
   const charter = charterOf(pluginDir, home)
   const rec = loadIdentity(home, pluginDir)
@@ -127,6 +128,7 @@ export function personaStatus({ home, pluginDir }) {
     line: identityLine(home, pluginDir),
     records: recordsOf(home),
     cardChars: card.replace(/\s+/g, '').length,
+    config: cfg,
     files,
   }
 }
@@ -148,11 +150,12 @@ export function startPersona({ home, pluginDir }) {
   const chain = verifyChain(home, pluginDir)
   const charter = charterOf(pluginDir, home)
   const rec = loadIdentity(home, pluginDir) || {}
+  const cfg = readConfig(home).persona
   saveIdentity(home, pluginDir, {
     id: rec.id || IDENTITY_ID,
-    name: rec.name || NAME,
-    account: rec.account || ACCOUNT,
-    born: rec.born || BORN,
+    name: cfg.name || NAME,
+    account: cfg.account || ACCOUNT,
+    born: cfg.born || BORN,
     charter: charter.hash,
     charterFiles: Object.fromEntries(charter.detail.map((x) => x.split(':'))),
     seq: chain.rows,

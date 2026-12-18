@@ -1,6 +1,6 @@
 {
   "name": "dsh-world-eye-persona-memory",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "世界之眼 · 人格记忆子系统插件：记忆库 / 召回 / 归档、人格文件 / 人格卡 / 连续性链、记忆星图；人格系统在控制台用按钮启动。",
   "keywords": [
     "dsh",
