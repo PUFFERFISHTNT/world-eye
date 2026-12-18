@@ -3,10 +3,11 @@
  * ============================================================================
  * 只做人格 + 记忆这两套：
  *   记忆  eye_remember / eye_recall / eye_archive     只追加的记忆库、召回、归档
+ *   投影  eye_projection / eye_brain                 记忆投影（自动刷新）+ 大脑/星图布局
  *   文档  eye_write / eye_read / eye_self             简报/日记/信 + 自我文档
  *   其他  eye_claim / eye_feel / eye_state / eye_persona
  *   人格  self/ 文件 + prompts/persona-core.md（每轮人格卡）+ 连续性链（identity）
- *   星图  控制台「记忆星图」：记忆 / 事实链 / 世界观
+ *   星图  控制台「记忆星图」：大脑 / 记忆 / 事实链 / 世界观；「记忆投影」页
  *
  * 人格系统默认不启用：控制台「人格」页的「启动人格系统」按钮（或 eye_persona action=start）
  * 会建 self/ 模板、登记第一条连续性链、把 state/persona.json 的 enabled 置 true；
@@ -21,7 +22,8 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createStore } from './lib/store.mjs'
-import { personaCard, personaStatus } from './lib/persona.mjs'
+import { personaStatus } from './lib/persona.mjs'
+import { buildContextSection } from './lib/context.mjs'
 import { registerPersonaMemoryTools } from './tools.mjs'
 
 export const name = 'world-eye-persona-memory'
@@ -38,18 +40,19 @@ export function resolveHome() {
 export function apply(ctx) {
   const say = (msg) => { try { ctx.logger?.info?.(`[persona-memory] ${msg}`) } catch { /* 宿主 logger 不在就算了 */ } }
   const home = resolveHome()
-  const store = createStore({ home })
+  const store = createStore({ home, pluginDir })
   registerPersonaMemoryTools(ctx, { home, store, pluginDir, say })
   say(`人格记忆子系统已加载（数据目录 ${home}）`)
 
-  /* 人格卡注入：只有「启动人格系统」之后才有字。text 是函数，按钮一按就生效。 */
+  /* 开局注入：稳定前缀（人格卡）+ 按需披露（记忆投影短快照）。
+   * 只有「启动人格系统」之后才有字；text 是函数，按钮一按就生效、人格文件一改前缀 hash 就变。 */
   try {
     if (typeof ctx.inject === 'function') {
       ctx.inject(['systemPrompt'], (sctx) => {
         sctx.effect(() => sctx.systemPrompt.section({
           name: 'world-eye-persona-memory:persona',
           order: 900,
-          text: () => (personaStatus({ home, pluginDir }).enabled ? personaCard({ home, pluginDir }) : ''),
+          text: () => buildContextSection({ home, pluginDir }).text,
         }), 'persona-memory.personaPrompt')
       })
     }

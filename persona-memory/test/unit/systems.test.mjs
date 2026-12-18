@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+import { createStore } from '../../lib/store.mjs'
+import { readMood, feelMood } from '../../lib/mood-store.mjs'
+import * as growth from '../../lib/growth.mjs'
+import * as neuron from '../../lib/neuron.mjs'
+import { personaStatus, startPersona, stopPersona, personaCard, SELF_FILES } from '../../lib/persona.mjs'
+import { buildContextSection } from '../../lib/context.mjs'
+import { buildProjection, writeProjection } from '../../lib/project.mjs'
+import { registerPersonaMemoryTools } from '../../tools.mjs'
+import { createConsoleApp } from '../../console/app.mjs'
+
+const pluginDir = fileURLToPath(new URL('../../', import.meta.url))
+const fresh = async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'persona-memory-sys-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  return { home, store: createStore({ home, pluginDir }) }
+}
+
+test('心情六通道：记一次有方向有冲量，重复触发不重复计分，没给词只记话', async (t) => {
+  const { home } = await fresh(t)
+  const before = readMood(home)
+  assert.equal(before.value, 55)
+  const r1 = feelMood(home, { mood: '特别开心', note: '测试', strength: 3 })
+  assert.ok(r1.value > 55)
+  assert.ok(r1.delta > 0)
+  assert.ok(r1.channelsView.length >= 1)
+  const r2 = feelMood(home, { mood: '特别开心', note: '测试', strength: 3 })
+  assert.equal(r2.duplicate, true)
+  const r3 = feelMood(home, { mood: '', note: '只是随口一句' })
+  assert.equal(r3.word, '')
+  assert.equal(r3.delta, 0)
+  const r4 = feelMood(home, { mood: '有点累', note: '跑了一天', strength: 2 })
+  assert.ok(r4.value < r1.value)
+  assert.ok(readMood(home).history.length >= 3)
+})
+
+test('长势（自进化）：10 轮结算，只认三类信号，夸奖不进参数，边界夹住', async (t) => {
+  const { home } = await fresh(t)
+  const v0 = growth.loadGrowth(home)
+  assert.equal(v0.dials.verbosity, growth.DEFAULTS.verbosity)
+  for (let i = 0; i < 9; i += 1) growth.settleTurn(home, { clean: true, signals: ['praise:好棒'] })
+  assert.equal(growth.loadGrowth(home).turns, 9)
+  const r = growth.settleTurn(home, { clean: true, signals: ['self_judged:verbosity_down', 'owner_explicit:short'] })
+  assert.equal(growth.loadGrowth(home).turns, 10)
+  assert.ok(r.moved.length >= 1)
+  const v1 = growth.loadGrowth(home)
+  assert.ok(v1.dials.verbosity < v0.dials.verbosity)
+  assert.ok(v1.dials.verbosity >= growth.BOUNDS.verbosity[0])
+  assert.equal(v1.batch.length, 0)
+  // 拒绝类的信号被忽略
+  const r2 = growth.settleBatch({ dials: { ...growth.DEFAULTS }, batch: [{ clean: true, signals: ['praise:x'] }] }, {})
+  assert.ok(r2.ignored.includes('praise:x'))
+  assert.equal(r2.moved.length, 0)
+})
+
+test('人格系统：默认关；按钮启动建模板/登记链/才注入；前缀 hash 稳定，改了人格才变', async (t) => {
+  const { home } = await fresh(t)
+  const before = personaStatus({ home, pluginDir })
+  assert.equal(before.enabled, false)
+  assert.equal(buildContextSection({ home, pluginDir }).text, '')
+  const started = startPersona({ home, pluginDir })
+  assert.equal(started.enabled, true)
+  assert.equal(started.chain.rows, 1)
+  assert.equal(started.chain.ok, true)
+  for (const f of SELF_FILES) assert.equal(started.files.find((x) => x.name === f).exists, true)
+  assert.equal(startPersona({ home, pluginDir }).already, true)
+  assert.ok(personaCard({ home, pluginDir }).length > 0)
+  const ctx1 = buildContextSection({ home, pluginDir })
+  const ctx2 = buildContextSection({ home, pluginDir })
+  assert.ok(ctx1.text.length > 0)
+  assert.equal(ctx1.prefixHash, ctx2.prefixHash, '前缀 hash 应稳定')
+  assert.ok(ctx1.projectionChars <= 1200)
+  assert.ok(ctx1.estTokens > 0)
+  const stopped = stopPersona({ home, pluginDir })
+  assert.equal(stopped.enabled, false)
+  assert.equal(buildContextSection({ home, pluginDir }).text, '')
+})
+
+test('记忆投影：cue 把相关旧记忆捞进来，写完记忆自动刷新文件', async (t) => {
+  const { home, store } = await fresh(t)
+  store.remember({ gist: '老周喜欢在周三下午去钓鱼', tags: '朋友' })
+  store.remember({ longTerm: true, gist: '用户住在海边' })
+  store.remember({ kind: 'question', gist: '要不要换工作' })
+  const built = buildProjection(store, { home, pluginDir, cue: '老周 钓鱼 几点' })
+  assert.ok(built.markdown.includes('长期事实'))
+  assert.ok(built.markdown.includes('老周喜欢在周三下午去钓鱼'))
+  assert.ok(built.data.cuePicked.some((r) => r.gist.includes('钓鱼')))
+  assert.ok(built.markdown.includes('要么') || built.markdown.includes('要不要换工作'))
+  const out = writeProjection(store, { home, pluginDir })
+  assert.ok(out.chars > 0)
+})
+
+test('大脑布局：factKey 聚节点、同前缀分团、带 imp/fresh 与坐标，都在脑轮廓内', async (t) => {
+  const { home, store } = await fresh(t)
+  store.remember({ gist: '项目A 进度一', factKey: '项目A.进度', tags: '项目A' })
+  store.remember({ gist: '项目A 进度二', factKey: '项目A.进度', tags: '项目A' })
+  store.remember({ gist: '项目A 预算一', factKey: '项目A.预算', tags: '项目A' })
+  store.remember({ gist: '项目B 一条', factKey: '项目B.进度', tags: '项目B' })
+  const rows = store.hot()
+  const g = neuron.buildGraph(rows, { limit: 50, includeSingles: true })
+  assert.ok(g.nodes.length >= 3)
+  assert.ok(g.stats.superseded >= 1)
+  const layout = neuron.brainLayout(g.nodes)
+  for (const n of layout.nodes) {
+    assert.ok(Number.isFinite(n.bx) && Number.isFinite(n.by))
+    assert.equal(neuron.inBrain(n.bx, n.by), true, `${n.id} 应在脑轮廓内`)
+    assert.ok(n.imp >= 0 && n.imp <= 1 && n.fresh >= 0 && n.fresh <= 1)
+  }
+  assert.ok(neuron.brainContour(60).length > 20)
+  assert.ok(neuron.brainGyri(4).length >= 0)
+  // 召回激活记录在 readActivation 里能看到 warm
+  store.recall({ query: '项目A' })
+  const act = neuron.loadActivation(home)
+  assert.ok(act.byId.size >= 1)
+})
+
+test('控制台 HTTP：overview / projection / starmap(brain) / growth / capabilities / health / memory', async (t) => {
+  const { home, store } = await fresh(t)
+  store.remember({ gist: '控制台测试记忆', factKey: '测试.项' })
+  const server = createConsoleApp({ home, pluginDir, store })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const base = `http://127.0.0.1:${server.address().port}`
+  const get = async (p) => (await fetch(base + p)).json()
+  const post = async (p, body) => (await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()
+
+  const ov = await get('/api/overview')
+  assert.equal(ov.ok, true)
+  assert.equal(ov.memory.total, 1)
+  assert.ok(ov.context && typeof ov.context.prefixHash === 'string')
+  const pr = await get('/api/projection')
+  assert.equal(pr.ok, true)
+  assert.ok(pr.markdown.includes('控制台测试记忆'))
+  const br = await get('/api/starmap?mode=brain')
+  assert.equal(br.mode, 'brain')
+  assert.ok(Array.isArray(br.nodes) && br.nodes.length >= 1)
+  assert.ok(Array.isArray(br.lobes) && br.lobes.length >= 1)
+  const gm = await get('/api/starmap?mode=memory')
+  assert.ok(Array.isArray(gm.clusters))
+  const gr = await get('/api/growth')
+  assert.equal(gr.ok, true)
+  const caps = await get('/api/capabilities')
+  assert.ok(caps.capabilities.length >= 6)
+  const offId = caps.capabilities.find((x) => x.status === 'active').id
+  const toggled = await post('/api/capabilities', { id: offId, enabled: false })
+  assert.equal(toggled.ok, true)
+  assert.equal((await get('/api/capabilities')).capabilities.find((x) => x.id === offId).enabled, false)
+  await post('/api/capabilities', { id: offId, enabled: true })
+  const health = await get('/api/health')
+  assert.ok(health.score >= 0 && health.score <= 100)
+  const mem = await get('/api/memory?q=控制台')
+  assert.equal(mem.records[0].gist, '控制台测试记忆')
+  const page = await fetch(base + '/')
+  assert.equal(page.status, 200)
+  assert.ok((await page.text()).includes('世界之眼'))
+})
+
+test('工具注册：16 个 eye_* 工具挂上，参数根都是 object/additionalProperties:false，关键 execute 能跑', async (t) => {
+  const { home, store } = await fresh(t)
+  const names = []
+  const defs = new Map()
+  const ctx = { tools: { register: (def) => { names.push(def.name); defs.set(def.name, def); return def } } }
+  registerPersonaMemoryTools(ctx, { home, store, pluginDir, say: () => {} })
+  assert.equal(names.length, 16)
+  for (const n of ['eye_remember','eye_recall','eye_archive','eye_commit','eye_projection','eye_brain','eye_memory_doc','eye_growth','eye_cap','eye_write','eye_read','eye_self','eye_claim','eye_feel','eye_state','eye_persona']) {
+    assert.ok(names.includes(n), n)
+  }
+  for (const def of defs.values()) {
+    assert.equal(def.parameters.type, 'object')
+    assert.equal(def.parameters.additionalProperties, false)
+  }
+  const run = (n, args) => defs.get(n).execute(args || {})
+  const mem = await run('eye_remember', { gist: '工具测试一条' })
+  assert.equal(mem.ok, true)
+  const rec = await run('eye_recall', { query: '工具测试' })
+  assert.ok(rec.records.length >= 1)
+  const staged = await run('eye_remember', { gist: '工具待批一条', commit: false })
+  assert.equal(staged.staged, true)
+  const list = await run('eye_commit', { action: 'list' })
+  assert.equal(list.staged.length, 1)
+  assert.equal((await run('eye_commit', { action: 'approve', id: staged.id })).ok, true)
+  const raw = await run('eye_commit', { action: 'read', id: staged.id })
+  assert.equal(raw.ok, true)
+  const proj = await run('eye_projection', { action: 'build', cue: '工具' })
+  assert.ok(proj.markdown.includes('工具测试一条'))
+  const brain = await run('eye_brain', { mode: 'brain' })
+  assert.equal(brain.mode, 'brain')
+  assert.ok(Array.isArray(brain.nodes))
+  const doc = await run('eye_memory_doc', { action: 'index' })
+  assert.equal(doc.ok, true)
+  const gr = await run('eye_growth', { action: 'tick', clean: true })
+  assert.equal(gr.ok, true)
+  const cap = await run('eye_cap', { action: 'list' })
+  assert.ok(cap.capabilities.length >= 6)
+  const feel = await run('eye_feel', { mood: '踏实', note: '测试' })
+  assert.ok(feel.value > 0)
+  const st = await run('eye_state', {})
+  assert.equal(st.ok, true)
+  assert.ok(st.health && typeof st.health.score === 'number')
+  const per = await run('eye_persona', { action: 'start' })
+  assert.equal(per.enabled, true)
+})

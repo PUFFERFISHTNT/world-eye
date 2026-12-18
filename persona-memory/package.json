@@ -1,7 +1,7 @@
 {
   "name": "dsh-world-eye-persona-memory",
-  "version": "0.1.1",
-  "description": "世界之眼 · 人格记忆子系统插件：记忆库 / 召回 / 归档、人格文件 / 人格卡 / 连续性链、记忆星图；人格系统在控制台用按钮启动。",
+  "version": "0.2.0",
+  "description": "世界之眼 · 人格记忆子系统插件：记忆库（BM25 召回 / 归档 / 待批与回执 / 投影）、人格文件 / 人格卡 / 连续性链、记忆大脑与星图、自进化长势与能力舱；人格系统在控制台用按钮启动。",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -15,7 +15,13 @@
   "main": "index.js",
   "exports": {
     ".": "./index.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./store": "./lib/store.mjs",
+    "./mood": "./lib/mood-store.mjs",
+    "./persona": "./lib/persona.mjs",
+    "./context": "./lib/context.mjs",
+    "./memory-api": "./lib/memory-api.mjs",
+    "./console": "./console/app.mjs"
   },
   "files": [
     "LICENSE",
@@ -26,7 +32,10 @@
     "console",
     "prompts",
     "scripts",
-    "README.md"
+    "docs",
+    "README.md",
+    "ARCHITECTURE.md",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=22.13"
@@ -38,6 +47,11 @@
   },
   "scripts": {
     "test": "node --test test/unit/*.test.mjs",
-    "console": "node console/server.mjs"
+    "console": "node console/server.mjs",
+    "index": "node scripts/memory-index.mjs"
+  },
+  "bin": {
+    "persona-memory-console": "./console/server.mjs",
+    "persona-memory-index": "./scripts/memory-index.mjs"
   }
 }

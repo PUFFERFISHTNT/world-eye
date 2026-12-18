@@ -3,15 +3,18 @@
 世界之眼的**人格 + 记忆**子系统，做成一个独立 DSH 插件：可单独安装、启用，不依赖
 `plugin/` 里的其他系统（不刷视频、不发布、不接飞书/QQ、不带小屋和设备）。
 
-它带三样东西：
+它是一套完整的本地记忆栈，零第三方依赖：
 
 | 子系统 | 是什么 |
 | --- | --- |
-| **记忆** | 只追加的 `memory/records.jsonl`、召回（关键词 + 标签 + 时间）、归档、记忆卡；工具 `eye_remember` / `eye_recall` / `eye_archive` |
-| **人格** | `self/` 那组文件（identity / anchor / style-rules / voice / privacy / questions / taste / capabilities / goals / revisions）、每轮人格卡 `prompts/persona-core.md`、连续性链与人格指纹；工具 `eye_write` / `eye_read` / `eye_self` / `eye_persona` |
-| **记忆星图** | 控制台一页：记忆 / 事实链 / 世界观 三种看法，点星点看那条记忆 |
-
-另外 `eye_claim`（世界观）、`eye_feel`（心情）、`eye_state`（状态）也在。
+| **记忆** | 只追加的 `memory/records.jsonl`；BM25 召回（字段加权 + IDF + 留存强度 + 来源可信度）；归档（按状态不沉底，一条不删）；待批层与写入回执（写 → 批 → 读三把钥匙）；原文回读；索引与全量文档 |
+| **人格** | `self/` 那组文件（identity / anchor / style-rules / voice / privacy / questions / taste / capabilities / goals / revisions）、每轮人格卡、连续性链与人格指纹；控制台按钮启动 |
+| **开局注入** | 稳定前缀（人格卡，hash 可核）+ 按需披露（记忆投影短快照，≤1200 字）；人格没启动就一个字不注入 |
+| **记忆投影** | 一屏快照：心情 / 长势 / 长期事实 / 手边的事实 / 还没想通的问题 / 最近 / 和这句有关的（按 cue 挑）；每次写完自动刷新 |
+| **记忆大脑** | 事实链聚节点、同前缀分团、分脑区；重要性 + 新鲜度（越重要越醒目、越新越外圈）；召回/写入记激活，图上点亮当前会话用到的记忆 |
+| **心情** | 六通道（火/伤/乐/窘/趣/乏）各带半衰期；冲量与阻尼由词表和劲头算出来，不手填；30 分钟内同触发不重复计分 |
+| **自进化** | 长势（四个表达旋钮在硬边界里每 10 轮缓慢漂移，只认自评/结果/明确指令）＋ 能力舱（可选能力登记与开关）＋ 自我文档（revisions/questions/capabilities） |
+| **体检** | 只读自愈评分：悬空引用 / 重复指纹 / 状态类没带键 / 依赖已失效的判断 / 待批积压 |
 
 ## 人格系统：按钮启动
 
@@ -19,7 +22,20 @@
 
 - 控制台「人格」页有一颗 **「启动人格系统」** 按钮（`POST /api/persona/start`，也等于 `eye_persona action=start`）。
 - 按下去：建 `self/` 模板 → 登记第一条连续性链（`state/continuity.jsonl`）→ `state/persona.json` 的 `enabled=true`。
-- 启用之后，插件才把 `prompts/persona-core.md`（没有就用插件自带的默认人格）作为 systemPrompt section 注入每一轮会话；再按一下（停用）就不再注入。
+- 启用之后，插件才把人格卡 + 记忆投影短快照作为 systemPrompt section 注入每一轮会话；再按一下（停用）就不再注入。
+
+## 记忆怎么搜、怎么记
+
+- **记**：`eye_remember` 落一行 JSON，写完立刻回读核对（`receipt.committed=true` 才算数）。
+  同句（按归一后的 gist）不重复写；带 `factKey="对象.方面"` 时旧的自动被取代（不删、不覆盖，新记录写 `supersedes`）。
+  状态/进度类的话没带键会在返回里提醒。`commit=false` 只进待批层，`eye_commit action=approve` 才进主库。
+  `derivedFrom` 记下判断依据了哪几条，那些被取代后这条会标 `stale`。
+- **搜**：`eye_recall` = BM25（gist 3 / tags 2 / why 2 / title 1 / detail 1 + IDF + 长度归一）
+  × 留存强度（长期事实不衰减；`exp(-age/S)` 吃重要度/情绪/形状/回捞次数）
+  × 来源可信度（推断 0.78 / 转述 0.92）+ 重要度情绪 + 共用 tag 联想 + 问数字/问现状微调。
+  默认**不返回已被取代的旧事实**，`deep=true` 才翻归档和旧版本；0 条时能力舱 `degrade-search` 会砍虚词再试。
+- **归档**：按状态判——长期事实 / pinned / 已压进粗条 / 最近 120 天内被真回捞 ≥2 次都不沉底；
+  搬走只挪进 `memory/archive/`，`deep=true` 或 `eye_commit action=read` 随时能找回来。
 
 ## 安装
 
@@ -28,10 +44,9 @@
 **A. bundle 方式**（推荐，跟 DSH 的 bundle 机制走）
 
 ```sh
-# 1) 放进 DSH profile 的 node_modules（或者 pnpm add 本地路径）
 cp -R persona-memory "$DSH_HOME/profiles/desktop/node_modules/dsh-world-eye-persona-memory"
-# 2) 在 profile 的 package.json 里把 dsh.profile.bundles 加上 "dsh-world-eye-persona-memory"
-# 3) 重启 DSH（Host 启动时才会 import index.js）
+# 在 profile 的 package.json 里把 dsh.profile.bundles 加上 "dsh-world-eye-persona-memory"
+# 重启 DSH（Host 启动时才会 import index.js）
 ```
 
 **B. 插件目录 + overlay 方式**
@@ -55,8 +70,9 @@ node --test persona-memory/test/unit/*.test.mjs
 node persona-memory/console/server.mjs      # → http://127.0.0.1:8793
 ```
 
-`PERSONA_MEMORY_PORT` 改端口；只监听 127.0.0.1。页面三个 tab：**记忆**（搜索 + 详情）、
-**记忆星图**（记忆 / 事实链 / 世界观）、**人格**（启动按钮、汇报、文件编辑）。
+`PERSONA_MEMORY_PORT` 改端口；只监听 127.0.0.1。页面五个 tab：**记忆**（搜索 + 详情）、
+**记忆投影**（一屏快照 + 重新生成）、**记忆星图**（大脑 / 记忆 / 事实链 / 世界观，可缩放拖动）、
+**自进化**（长势 / 注入前缀 / 体检 / 能力舱开关）、**人格**（启动按钮、汇报、文件编辑、默认配置）。
 
 ## 数据目录
 
@@ -64,32 +80,54 @@ node persona-memory/console/server.mjs      # → http://127.0.0.1:8793
 `WORLD_EYE_HOME` 时跟着它（可以指到现有世界之眼数据目录上读同一份记忆）。
 
 ```
-memory/records.jsonl             热库，一行一条
-memory/archive/records-YYYY-MM.jsonl  归档（deep=true 才翻）
-memory/card.md                   记忆卡
+memory/records.jsonl             热库，一行一条（只追加）
+memory/archive/records-YYYY-MM.jsonl  归档（deep=true 才翻；一条不删）
+memory/card.md                   记忆卡（兼容旧版一屏）
+memory/projection.md             记忆投影（写记忆/记心情/归档/人格开关后自动刷新）
+memory/index.jsonl / index.md    紧凑索引（scripts/memory-index.mjs 重建）
+memory/staged.jsonl              待批层（eye_remember commit=false）
 self/*.md                        人格文件
 prompts/persona-core.md          每轮人格卡（可以覆盖）
 state/persona.json               { enabled, startedAt }
 state/identity.json / continuity.jsonl / identity-card.md   连续性链
-state/mood.json                  心情
+state/mood.json                  心情（六通道 + history）
+state/growth.json / growth-history.jsonl   长势
+state/recall-hits.json           每条被回捞几次 + 最近一次
+state/memory-activation.jsonl    激活记录（大脑图点亮）
+state/capability-usage.json      能力舱最近使用
+config.json                      默认配置 + 能力舱开关
 worldview/claims.jsonl           世界观判断
 ```
 
-## 工具
+## 工具（16 个）
 
 | 工具 | 干什么 |
 | --- | --- |
-| `eye_remember` | 写一条记忆（kind / gist / detail / why / tags / factKey / supersedes / evidence / importance / longTerm / visibility） |
-| `eye_recall` | 查记忆（query / tag / kind / days / deep / full / maxChars） |
+| `eye_remember` | 写一条记忆（kind / gist / detail / why / tags / factKey / supersedes / derivedFrom / domain / evidence / confidence / importance / longTerm / visibility / commit） |
+| `eye_recall` | 查记忆（query / tag / kind / days / before / after / deep / full / maxChars / domain） |
 | `eye_archive` | status / scan / run / restore |
+| `eye_commit` | read（按 id 回读原文 + sha256）/ list / approve / reject / verify（体检） |
+| `eye_projection` | 读或重新生成记忆投影（可给 cue） |
+| `eye_brain` | 大脑布局（事实链 + 脑区 + 激活）/ 记忆 / 事实链 / 世界观 星图数据 |
+| `eye_memory_doc` | 全量记忆 markdown / 紧凑索引 / 写 memory/full.md |
+| `eye_growth` | 自进化长势：view / tick（clean + signals）/ cue |
+| `eye_cap` | 能力舱：list / get / on / off |
 | `eye_write` / `eye_read` | 简报 / 公开日记 / 私人日记 / 信 / 自我文档 |
 | `eye_self` | 读/写「我是谁」那组文件（read / append / replace） |
 | `eye_claim` | 世界观：add / list / point / build |
-| `eye_feel` | 说一句此刻心情（一个词 + 为什么 + 劲头） |
-| `eye_state` | 记忆条数 / 人格是否启动 / 链 / 心情 |
+| `eye_feel` | 说一句此刻心情（一个词 + 为什么 + 劲头），走六通道 |
+| `eye_state` | 记忆条数 / 人格 / 链 / 心情 / 长势 / 能力舱 / 体检 |
 | `eye_persona` | status / start / stop（同控制台那颗按钮） |
+
+## 脚本
+
+```sh
+node scripts/memory-index.mjs [--days 120] [--no-archive]   # 归档 + 重建索引
+node console/server.mjs                                    # 控制台
+```
 
 ## 许可
 
 MIT（见仓库根 `LICENSE`）。`lib/identity.mjs`、`lib/mood.mjs`、`lib/worldview.mjs`、
-`prompts/persona-core.md` 来自世界之眼公开仓的同一套源码。
+`lib/memory-rank.mjs`、`lib/neuron.mjs`、`lib/growth.mjs`、`lib/capabilities.mjs` 等
+来自世界之眼公开仓的同一套源码。
