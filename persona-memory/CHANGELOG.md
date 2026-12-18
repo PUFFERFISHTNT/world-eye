@@ -1,5 +1,42 @@
 # 更新记录
 
+## 0.3.0 — 2026-12-19
+
+能力舱里剩下两条 `planned` 的能力落地：`semantic-recall`（本地向量）和 `fts-index`（SQLite FTS5）。
+两条都**默认关**——关着的时候召回行为和 0.2.0 完全一样。
+
+### 语义召回（semantic-recall）
+- `lib/semantic.mjs`：本地 Ollama `/api/embed`（`qwen3-embedding:0.6b`；`config.json` 的
+  `embedding: { url, model, timeoutMs }` 可改）；超时 / 连不上 / 没模型一律返回 null，静默退回纯 BM25。
+- 向量缓存是派生层：`memory/vectors.json`（id → 文本 hash + 位置）+ `memory/vectors.bin`
+  （Float32LE 连续存）；文本改了按 hash 重算、记录删了不留；
+  `scripts/semantic-index.mjs [--full|--check]` 增量重建 / 只看状态。
+- 混分同世界之眼 recall 第二路口径：BM25 0.6 + 余弦 0.4（余弦 0.42–0.82 归一到 0..1）；
+  纯语义（BM25=0）进来的要余弦 ≥ 0.42 且混分后 > 0.12；`mode='hybrid-local'`。
+- 召回池的分层预筛把语义命中也算作候选；返回 `recallMeta.semantic`（model / weight / pool）。
+
+### FTS 索引（fts-index）
+- `lib/fts.mjs`：派生层 `memory/index.sqlite`（`node:sqlite` FTS5，**用到才加载**；没有就退回
+  BM25 / 语义两路不报错）；schema 同世界之眼：`docs` + `docs_fts` + `meta`，字段加权
+  gist×3 / tags×2 / why×2 / title×1 / detail×1。
+- 召回里 FTS **不改写主排序**：分层预筛把 FTS 命中算作候选，命中记录给 ×(1 + 0.15·名次因子)
+  的轻加成（BM25 没分的给 0.25 底分）；`recallMeta.fts` 记命中数。
+  （实测 2474 条真记忆副本上三路 RRF 名次融合把 hit@1 从 33/40 压到 20/40、BM25+FTS 两路
+  RRF 掉到 10/40 —— 所以只保留轻加成。）
+- 索引过期按 60 秒节流增量补建；`scripts/fts-index.mjs [--rebuild|--stats|--query]`。
+
+### 测试 / 验证
+- 单测 17 → 29 条：新增 `test/unit/semantic.test.mjs`（7 条）与 `test/unit/fts.test.mjs`（5 条），
+  含能力舱开关前后 `eye_recall` 的断言（bm25-local → hybrid-local，fts 元信息出现）。
+- 2474 条真实记忆的临时副本（不进仓）上跑两组对照（查询都是 gist 摘出来的，不含私有数据进仓）：
+  ① 40 条字面前缀查询：纯 BM25 hit@1 33/40 · hit@8 35/40 · MRR 0.850；
+     语义混分同样 33/40 · 35/40 · 0.850；FTS 轻加成同样 33/40 · 35/40 · 0.850 —— **不降**。
+  ② 10 条换个说法的转述查询（指到具体记忆）：纯 BM25 hit@1 7/10 · hit@8 9/10；
+     语义混分 hit@1 8/10 · hit@8 10/10 —— 语义召回把「自己写的东西不能互相作证」那条从第 6 拉回第 1、
+     把「有灵性的模块还缺什么锚定」从完全没进前 8 拉到第 8。
+  建向量索引：2474 条 × 1024 维，本机 Ollama qwen3-embedding:0.6b 约 18 分钟（增量只算新/改的）；
+  召回耗时（含查询向量）55ms 级，和纯 BM25 的 53ms 差不多。
+
 ## 0.2.0 — 2026-12-19
 
 把世界之眼现行记忆系统（记忆 / 人格 / 自进化）整套搬进这个子系统插件，并补上同口径的验证。

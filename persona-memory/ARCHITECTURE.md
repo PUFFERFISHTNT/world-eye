@@ -11,6 +11,8 @@ lib/
   store.mjs             记忆库：records.jsonl 只追加；BM25 召回；归档；待批/回执/回读；索引；体检
   memory-rank.mjs       召回留存强度（exp(-t/S)）与查询意图纯函数
   degrade-search.mjs    0 命中时的查询降级（砍虚词再搜）
+  semantic.mjs          语义召回：Ollama embedding 客户端 + 向量缓存（派生层）+ 余弦混分
+  fts.mjs               第三路召回：SQLite FTS5 派生索引（node:sqlite 用到才加载）+ 候选查询
   tags.mjs              标签归一（写入）与宽松匹配（查询）
   memory-doc.mjs        全量记忆 markdown（按天分组、时间倒序、含归档）
   memory-api.mjs        宿主/手机端可挂的记忆 HTTP 口（projection + POST）
