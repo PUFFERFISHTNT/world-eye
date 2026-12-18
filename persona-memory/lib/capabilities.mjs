@@ -78,7 +78,7 @@ export const REGISTRY = [
     desc: '派生层 memory/index.sqlite（node:sqlite FTS5）；删了能重建，不是事实源。',
     defaultEnabled: false, cost: { model: false, ms: '索引增量 ~4ms' },
     since: '2026-12-19', status: 'active', source: '世界之眼 recall 第三路',
-    how: 'node scripts/fts-index.mjs 建索引（memory/index.sqlite）；在 config.json capabilities.fts-index.enabled=true 后 eye_recall 走 RRF 名次融合（BM25 + FTS + 语义）',
+    how: 'node scripts/fts-index.mjs 建索引（memory/index.sqlite）；在 config.json capabilities.fts-index.enabled=true 后 eye_recall 把 FTS5 候选并入候选集，命中记录给最多 +15% 的轻名次加成（不改写主排序，三路 RRF 实测掉点已弃）',
   },
   {
     id: 'external-vector-db', name: '外部向量库',
@@ -218,7 +218,7 @@ ${offList.map(line).join('\n') || '| — | — | — | — | — | — |'}
 - 默认关的：不注册工具、不进提示词、不 import。要用时在控制台勾，或在会话里说「开 <id>」。
 - 默认开的常驻能力控制在个位数；「12 个核心工具」是上限，别再往常驻里塞。
 - \`status=rejected\` 的不提供开关，是死结论（XERJ、WorldX），别重复做。
-- 每条能力自带三条自检：正常路径 / 关闭后确实不出现 / 开启后描述准确 → \`node scripts/selftest-capabilities.mjs\`
+- 每条能力要能自检：正常路径 / 关闭后确实不出现 / 开启后描述准确 → \`node --test test/unit/*.test.mjs\`
 `
   mkdirSync(join(HOME(home), 'self'), { recursive: true })
   const tmp = `${indexFile(home)}.tmp-${process.pid}`
