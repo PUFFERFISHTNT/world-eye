@@ -1,0 +1,9 @@
+# dsh-world-eye-persona-memory —— 人格记忆子系统插件（bundle patch）
+# 以 bundle 方式安装：把本包放进 profile 的 node_modules，并在 profile 的
+# package.json 的 dsh.profile.bundles 里加上 "dsh-world-eye-persona-memory"。
+# 以插件目录 + profile overlay 方式安装：在 profile 的 cordis.patch.yml 里加一行
+#   - id: world-eye-persona-memory
+#     name: dsh-world-eye-persona-memory
+- insert:
+    - id: world-eye-persona-memory
+      name: dsh-world-eye-persona-memory

@@ -1,0 +1,43 @@
+{
+  "name": "dsh-world-eye-persona-memory",
+  "version": "0.1.0",
+  "description": "世界之眼 · 人格记忆子系统插件：记忆库 / 召回 / 归档、人格文件 / 人格卡 / 连续性链、记忆星图；人格系统在控制台用按钮启动。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "world-eye",
+    "persona",
+    "memory"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "LICENSE",
+    "index.js",
+    "tools.mjs",
+    "cordis.patch.yml",
+    "lib",
+    "console",
+    "prompts",
+    "scripts",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/unit/*.test.mjs",
+    "console": "node console/server.mjs"
+  }
+}

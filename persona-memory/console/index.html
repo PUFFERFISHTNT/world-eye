@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>世界之眼 · 人格记忆</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1020; --panel:#121a33; --line:#243055; --text:#dfe6ff; --dim:#8b97bd; --acc:#7ce0b0; --warn:#ffd479; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .st { color:var(--dim); font-size:12px; }
+  nav { display:flex; gap:6px; padding:10px 20px 0; }
+  nav button { background:transparent; border:1px solid var(--line); color:var(--dim); padding:6px 14px; border-radius:8px 8px 0 0; cursor:pointer; }
+  nav button.on { color:var(--text); border-bottom-color:var(--bg); background:var(--panel); }
+  main { padding:16px 20px 40px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input[type=text], select, textarea { background:#0d1428; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font:inherit; }
+  textarea { width:100%; min-height:320px; font-family:ui-monospace,Menlo,monospace; font-size:13px; }
+  button { background:#1b2748; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.primary { background:#1e5c46; border-color:var(--acc); color:#d9ffe9; font-weight:600; padding:10px 18px; font-size:15px; }
+  button.primary.off { background:#4a2030; border-color:#ff8a7a; color:#ffd9d2; }
+  .list { display:flex; flex-direction:column; gap:6px; max-height:60vh; overflow:auto; }
+  .item { border:1px solid var(--line); border-radius:8px; padding:8px 10px; cursor:pointer; }
+  .item:hover { border-color:var(--acc); }
+  .item .g { font-size:14px; }
+  .item .m { color:var(--dim); font-size:12px; }
+  .detail { white-space:pre-wrap; }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+  @media (max-width:900px) { .grid2 { grid-template-columns: 1fr; } }
+  .stat { display:inline-block; margin-right:16px; }
+  .stat b { color:var(--acc); }
+  .kv { display:grid; grid-template-columns: 110px 1fr; gap:4px 10px; font-size:13px; }
+  .kv span:nth-child(odd) { color:var(--dim); }
+  svg text { fill:#9fb0d8; font-size:10px; }
+  .node:hover circle { stroke:#fff; stroke-width:2; }
+  .hint { color:var(--dim); font-size:12px; }
+  .pill { border:1px solid var(--line); border-radius:999px; padding:1px 8px; font-size:11px; color:var(--dim); }
+  .banner { padding:10px 14px; border-radius:8px; margin-bottom:12px; border:1px solid var(--line); }
+  .banner.on { border-color:var(--acc); color:#d9ffe9; }
+  .banner.off { border-color:var(--warn); color:var(--warn); }
+  .files button { display:block; width:100%; text-align:left; margin-bottom:4px; }
+  .files button.on { border-color:var(--acc); color:var(--acc); }
+</style>
+</head>
+<body>
+<header>
+  <h1>世界之眼 · 人格记忆</h1>
+  <span class="st" id="home"></span>
+</header>
+<nav>
+  <button data-tab="memory" class="on">记忆</button>
+  <button data-tab="map">记忆星图</button>
+  <button data-tab="persona">人格</button>
+</nav>
+<main>
+  <section id="tab-memory"></section>
+  <section id="tab-map" hidden></section>
+  <section id="tab-persona" hidden></section>
+</main>
+<script>
+const $ = (s, r=document) => r.querySelector(s)
+const $$ = (s, r=document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+const api = (u, opt) => fetch(u, opt).then((r) => r.json())
+
+/* ── tabs ── */
+$$('nav button').forEach((b) => b.onclick = () => {
+  $$('nav button').forEach((x) => x.classList.toggle('on', x === b))
+  for (const t of ['memory','map','persona']) $('#tab-'+t).hidden = t !== b.dataset.tab
+  if (b.dataset.tab === 'memory') loadMemory()
+  if (b.dataset.tab === 'map') loadMap()
+  if (b.dataset.tab === 'persona') loadPersona()
+})
+
+/* ── 记忆 ── */
+async function loadMemory() {
+  const q = $('#mq')?.value || ''
+  const kind = $('#mk')?.value || ''
+  const r = await api(`/api/memory?q=${encodeURIComponent(q)}&kind=${encodeURIComponent(kind)}&limit=50`)
+  $('#mlist').innerHTML = (r.records || []).map((x) => `
+    <div class="item" data-id="${esc(x.id)}">
+      <div class="g">${esc(x.gist)}</div>
+      <div class="m">${esc(x.ts || '').slice(0,16).replace('T',' ')} · ${esc(x.kind)} ${x.replaced ? '· 已被取代' : ''} ${(x.tags||[]).map(t=>`<span class="pill">${esc(t)}</span>`).join(' ')}</div>
+    </div>`).join('') || '<div class="hint">没有结果。</div>'
+  $$('#mlist .item').forEach((el) => el.onclick = async () => {
+    const d = await api('/api/memory/' + encodeURIComponent(el.dataset.id))
+    $('#mdetail').innerHTML = d.ok ? `<pre class="detail">${esc(JSON.stringify(d.record, null, 2))}</pre>` : '<div class="hint">没有这条。</div>'
+  })
+}
+
+function memoryTab() {
+  $('#tab-memory').innerHTML = `
+    <div class="card">
+      <div class="row">
+        <input id="mq" type="text" placeholder="搜记忆（关键词）" style="flex:1;min-width:200px">
+        <select id="mk"><option value="">全部</option><option>insight</option><option>note</option><option>question</option><option>correction</option><option>preference</option><option>world</option></select>
+        <button id="mgo">搜</button>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="hint" style="margin-bottom:6px">记忆列表</div><div class="list" id="mlist"><div class="hint">加载…</div></div></div>
+      <div class="card"><div class="hint" style="margin-bottom:6px">详情</div><div id="mdetail"><div class="hint">点左边一条看详情。</div></div></div>
+    </div>`
+  $('#mgo').onclick = loadMemory
+  $('#mq').onkeydown = (e) => { if (e.key === 'Enter') loadMemory() }
+  loadMemory()
+}
+
+/* ── 记忆星图 ── */
+let mapMode = 'memory'
+async function loadMap() {
+  const d = await api('/api/starmap?mode=' + mapMode)
+  const W = 1100, H = 620, cx = W/2, cy = H/2
+  const clusters = d.clusters || []
+  const R = Math.min(W, H) * 0.36
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#080c18;border-radius:10px">`
+  clusters.forEach((c, i) => {
+    const ang = (i / Math.max(1, clusters.length)) * Math.PI * 2
+    const x = cx + Math.cos(ang) * R * (clusters.length > 1 ? 1 : 0)
+    const y = cy + Math.sin(ang) * R * (clusters.length > 1 ? 1 : 0)
+    svg += `<text x="${x}" y="${y - 12}" text-anchor="middle">${esc(c.label)} (${c.count})</text>`
+    c.nodes.forEach((n, j) => {
+      const a2 = (j / Math.max(1, c.nodes.length)) * Math.PI * 2
+      const rr = 14 + Math.sqrt(j + 1) * 7
+      const nx = x + Math.cos(a2) * rr, ny = y + Math.sin(a2) * rr
+      const rad = 3 + (n.imp || 0.5) * 5
+      const col = n.replaced ? '#5a6480' : n.longTerm ? '#ffd479' : (n.kind === 'insight' ? '#7ce0b0' : n.kind === 'question' ? '#8fb8ff' : '#c9a7ff')
+      svg += `<g class="node" data-id="${esc(n.id)}"><circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="${rad.toFixed(1)}" fill="${col}" fill-opacity=".85"><title>${esc(n.label)}</title></circle></g>`
+    })
+  })
+  svg += '</svg>'
+  $('#mapbox').innerHTML = svg
+  $$('#mapbox .node').forEach((g) => g.onclick = async () => {
+    const r = await api('/api/memory/' + encodeURIComponent(g.dataset.id))
+    $('#mapdetail').innerHTML = r.ok ? `<pre class="detail">${esc(JSON.stringify(r.record, null, 2))}</pre>` : '<div class="hint">没有这条。</div>'
+  })
+  $('#mapstat').textContent = `模式 ${d.mode} · ${clusters.length} 个簇 · ${clusters.reduce((a,c)=>a+c.nodes.length,0)} 个节点`
+}
+function mapTab() {
+  $('#tab-map').innerHTML = `
+    <div class="card">
+      <div class="row">
+        <button data-mode="memory" class="${mapMode==='memory'?'on':''}">记忆</button>
+        <button data-mode="facts" class="${mapMode==='facts'?'on':''}">事实链</button>
+        <button data-mode="world" class="${mapMode==='world'?'on':''}">世界观</button>
+        <span class="hint" id="mapstat"></span>
+      </div>
+    </div>
+    <div class="card" id="mapbox"><div class="hint">加载…</div></div>
+    <div class="card" id="mapdetail"><div class="hint">点星点看那条记忆。</div></div>`
+  $$('#tab-map button[data-mode]').forEach((b) => b.onclick = () => { mapMode = b.dataset.mode; $$('#tab-map button[data-mode]').forEach(x=>x.classList.toggle('on', x===b)); loadMap() })
+  loadMap()
+}
+
+/* ── 人格 ── */
+let curFile = 'identity'
+async function loadPersona() {
+  const p = await api('/api/persona')
+  const st = p.enabled ? '<div class="banner on">人格系统已启动 · ' + esc((p.startedAt||'').slice(0,19).replace('T',' ')) + '</div>'
+    : '<div class="banner off">人格系统还没启动——按下面的按钮才启用（建 self/ 模板、登记连续性链、开始注入人格卡）。</div>'
+  $('#pstate').innerHTML = st + `
+    <div class="card">
+      <div class="row">
+        <button id="pstart" class="primary ${p.enabled?'off':''}">${p.enabled ? '停用人格系统' : '启动人格系统'}</button>
+        <span class="hint">${p.enabled ? '再按一下停用（人格卡不再注入）' : '按了才建模板、登记链、开始注入'}</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="kv">
+        <span>连续性</span><span>#${p.identity?.seq ?? 0} · 链${p.chain?.ok ? '完整' : '断了'} ${p.chain?.rows ?? 0} 条</span>
+        <span>人格指纹</span><span>${esc(p.charter || '—')} ${p.missing?.length ? '（缺：'+esc(p.missing.join(','))+'）' : ''}</span>
+        <span>每轮人格卡</span><span>${p.cardChars || 0} 字</span>
+        <span>记忆</span><span>${p.records?.count ?? 0} 条</span>
+        <span>行</span><span>${esc(p.line || '')}</span>
+      </div>
+    </div>`
+  $('#pstart').onclick = async () => {
+    const r = await api(p.enabled ? '/api/persona/stop' : '/api/persona/start', { method: 'POST', headers: {'content-type':'application/json'}, body: '{}' })
+    if (r.ok) loadPersona(); else alert(r.error || '失败')
+  }
+  const names = (p.files || []).map((f) => f.name)
+  $('#pfilelist').innerHTML = names.map((n) => `<button data-n="${n}" class="${n===curFile?'on':''}">${n}</button>`).join('')
+  $$('#pfilelist button').forEach((b) => b.onclick = () => { curFile = b.dataset.n; openFile() })
+  openFile()
+}
+async function openFile() {
+  const r = await api('/api/persona/file?name=' + encodeURIComponent(curFile))
+  $('#pfiletitle').textContent = curFile + '.md'
+  $('#ptext').value = r.text || ''
+  $$('#pfilelist button').forEach((b) => b.classList.toggle('on', b.dataset.n === curFile))
+}
+function personaTab() {
+  $('#tab-persona').innerHTML = `
+    <div id="pstate"><div class="hint">加载…</div></div>
+    <div class="grid2">
+      <div class="card files"><div class="hint" style="margin-bottom:6px">人格文件</div><div id="pfilelist"></div></div>
+      <div class="card">
+        <div class="row" style="margin-bottom:6px"><b id="pfiletitle">identity.md</b><span style="flex:1"></span><button id="psave">保存</button></div>
+        <textarea id="ptext" spellcheck="false"></textarea>
+        <div class="hint">保存前会留一份 .bak-时间戳 备份。</div>
+      </div>
+    </div>`
+  $('#psave').onclick = async () => {
+    const r = await api('/api/persona/file', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ name: curFile, text: $('#ptext').value }) })
+    alert(r.ok ? '已保存（' + r.chars + ' 字）' : (r.error || '失败'))
+  }
+  loadPersona()
+}
+
+/* ── boot ── */
+memoryTab(); mapTab(); personaTab()
+api('/api/overview').then((o) => {
+  $('#home').textContent = `数据目录 ${o.home} · 记忆 ${o.memory.total} 条 · 人格 ${o.persona.enabled ? '已启动' : '未启动'}`
+})
+</script>
+</body>
+</html>
