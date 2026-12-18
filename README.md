@@ -14,6 +14,7 @@
 | 入口 | 内容 |
 | --- | --- |
 | [插件 `plugin/`](plugin/README.md) | DSH 安装、扫码与撤销、潮信工作台、本机设置和任务代理。 |
+| [人格记忆子系统 `persona-memory/`](persona-memory/README.md) | 独立 DSH 插件：记忆库/召回/归档、人格文件/人格卡/连续性链、记忆星图；人格系统按钮启动。 |
 | [服务端 `vps/`](vps/README.md) | Linux 安装、会话中继、任务和设备目录、通行密钥总控、共享记忆接入。 |
 | [插件架构](plugin/ARCHITECTURE.md) · [发行验证](docs/candidate.md) | 开发入口、受支持范围、从当前 Git 提交打包和做隔离验证。 |
 | [安全报告](SECURITY.md) · [MIT 许可](LICENSE) · [第三方声明](plugin/NOTICE.md) | 报告渠道、许可与署名。 |

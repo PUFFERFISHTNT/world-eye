@@ -16,9 +16,10 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/world-eye-distribution.XXXXXXXX")
 trap 'node -e "require(\"node:fs\").rmSync(process.argv[1], {recursive:true,force:true})" "$work"' EXIT
 mkdir -p "$work/source" "$work/packages" "$work/installed"
 
-git -C "$root" archive HEAD -- plugin vps | tar -xf - -C "$work/source"
+git -C "$root" archive HEAD -- plugin vps persona-memory | tar -xf - -C "$work/source"
 plugin="$work/source/plugin"
 vps="$work/source/vps"
+persona_memory="$work/source/persona-memory"
 
 bash "$vps/scripts/sync-dispatch.sh" "$plugin" --check
 for part in plugin vps; do
@@ -51,6 +52,7 @@ plugin_pack=$(artifact plugin dsh-world-eye)
 vps_pack=$(artifact vps world-eye-server)
 
 (cd "$plugin" && npm ci --ignore-scripts && node --test --test-concurrency=2 test/unit/*.test.mjs)
+(cd "$persona_memory" && node --test --test-concurrency=2 test/unit/*.test.mjs)
 npm install --prefix "$work/installed" --ignore-scripts --no-save --package-lock=false "$vps_pack" "$plugin_pack"
 installed="$work/installed/node_modules/world-eye-server"
 # Tests come from the same source revision; the code under test is the installed tarball.
