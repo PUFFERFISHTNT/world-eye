@@ -178,6 +178,12 @@ async function loadPersona() {
         <span>行</span><span>${esc(p.line || '')}</span>
       </div>
     </div>`
+  const cf = p.config || {}
+  if ($('#cfname')) { $('#cfname').value = cf.name || ''; $('#cfaccount').value = cf.account || ''; $('#cfborn').value = cf.born || '' }
+  if ($('#cfsave')) $('#cfsave').onclick = async () => {
+    const r = await api('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ persona: { name: $('#cfname').value, account: $('#cfaccount').value, born: $('#cfborn').value } }) })
+    alert(r.ok ? '设置已保存' : (r.error || '失败'))
+  }
   $('#pstart').onclick = async () => {
     const r = await api(p.enabled ? '/api/persona/stop' : '/api/persona/start', { method: 'POST', headers: {'content-type':'application/json'}, body: '{}' })
     if (r.ok) loadPersona(); else alert(r.error || '失败')
@@ -196,6 +202,15 @@ async function openFile() {
 function personaTab() {
   $('#tab-persona').innerHTML = `
     <div id="pstate"><div class="hint">加载…</div></div>
+    <div class="card">
+      <div class="row"><b>默认配置</b><span class="hint">人格的通用信息（默认值），这里可以改</span></div>
+      <div class="row">
+        <label>名字 <input id="cfname" type="text"></label>
+        <label>账号 <input id="cfaccount" type="text"></label>
+        <label>生日 <input id="cfborn" type="text"></label>
+        <button id="cfsave">保存设置</button>
+      </div>
+    </div>
     <div class="grid2">
       <div class="card files"><div class="hint" style="margin-bottom:6px">人格文件</div><div id="pfilelist"></div></div>
       <div class="card">

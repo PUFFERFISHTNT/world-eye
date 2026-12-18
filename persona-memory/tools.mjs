@@ -45,7 +45,6 @@ function feelMood(home, { mood = '', note = '', strength = 2 } = {}) {
 
 export function registerPersonaMemoryTools(ctx, deps) {
   const { home, store, pluginDir } = deps
-  const register = ctx?.tools?.register
   const say = deps.say || (() => {})
 
   const tool = (spec) => {
@@ -60,8 +59,8 @@ export function registerPersonaMemoryTools(ctx, deps) {
       output: textOutput,
       async execute(args) { return safe(await spec.execute(args || {})) },
     }
-    if (typeof register !== 'function') { say(`ctx.tools.register 不在，${spec.name} 没挂上`); return null }
-    return register(def)
+    if (typeof ctx?.tools?.register !== 'function') { say(`ctx.tools.register 不在，${spec.name} 没挂上`); return null }
+    return ctx.tools.register(def)
   }
 
   /* ── 记忆 ─────────────────────────────────────────────────────────── */

@@ -11,6 +11,7 @@ import { createStore } from '../lib/store.mjs'
 import { SELF_FILES, personaStatus, personaCard, startPersona, stopPersona, readSelfFile, writeSelfFile } from '../lib/persona.mjs'
 import { buildStarMap } from '../lib/starmap.mjs'
 import * as worldview from '../lib/worldview.mjs'
+import { readConfig, writeConfig } from '../lib/config.mjs'
 
 const pluginDir = dirname(dirname(fileURLToPath(import.meta.url)))
 const home = process.env.PERSONA_MEMORY_HOME || process.env.WORLD_EYE_HOME || join(process.env.HOME || '', '.dsh', 'persona-memory')
@@ -59,6 +60,8 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/starmap') {
       return json(res, 200, { ok: true, ...buildStarMap(store, { mode: url.searchParams.get('mode') || 'memory' }) })
     }
+    if (req.method === 'GET' && p === '/api/config') return json(res, 200, { ok: true, config: readConfig(home) })
+    if (req.method === 'POST' && p === '/api/config') return json(res, 200, { ok: true, config: writeConfig(home, await readBody(req)) })
     if (req.method === 'GET' && p === '/api/persona') {
       return json(res, 200, { ok: true, ...personaStatus({ home, pluginDir }), card: personaCard({ home, pluginDir }) })
     }
