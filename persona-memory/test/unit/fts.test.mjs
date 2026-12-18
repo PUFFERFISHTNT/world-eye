@@ -91,7 +91,7 @@ test('fts → recall：传 ftsIds 时只加轻加成（不改写主排序），r
   assert.equal(r.records[0].id, plain.records[0].id)
 })
 
-test('工具层接线：能力舱 fts-index 开着 → eye_recall 走三路 RRF；关着走 bm25', async (t) => {
+test('工具层接线：能力舱 fts-index 开着 → eye_recall 并入 FTS 候选 + 轻加成（不改 mode）；关着走 bm25', async (t) => {
   const pluginDir = fileURLToPath(new URL('../../', import.meta.url))
   const { home } = await fresh(t)
   const store = createStore({ home, pluginDir })
