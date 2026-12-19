@@ -1,5 +1,22 @@
 # 更新记录
 
+## 0.3.1 — 2026-12-19
+
+说明对齐 + 补一个缺的脚本（不改召回算法）。
+
+- **能力舱是功能开关，不是工具注册闸门**：16 个 `eye_*` 工具固定注册；关着的能力在调用时
+  跳过那一路（不调 embedding / 不建 FTS 索引 / 不降级）。改掉从世界之眼抄来的
+  「关着的不注册工具、不占上下文」说法（`lib/capabilities.mjs` 头注释 / `promptIndex` /
+  `capabilities-index.md` / 控制台提示），并改掉 rejected 例子里的 XERJ、WorldX（这个仓库里是
+  `external-vector-db`）。
+- `setEnabled` 的 note 改成「立刻生效」：`on()` 每次调用现读 `config.json`，不用等下一班/重启。
+- 补 `scripts/growth.mjs`（`view` / `cue` / `tick`）——能力舱 `growth-dials` 的 `how` 里写了它，
+  之前这个脚本不存在；`npm run growth` 同入口。
+- 真数据副本端到端（400 条 / 20 条 gist 前缀查询）：能力舱关 → `mode=bm25-local`、无
+  semantic/fts meta；开 → `mode=hybrid-local`、`recallMeta.semantic{weight:0.4}` 与
+  `recallMeta.fts{hits,boost:0.15}` 都出现，`state/capability-usage.json` 记到 20 次；
+  两遍 hit@1 都是 20/20（前缀查询太容易，只看通路通不通，不看增益）。
+
 ## 0.3.0 — 2026-12-19
 
 能力舱里剩下两条 `planned` 的能力落地：`semantic-recall`（本地向量）和 `fts-index`（SQLite FTS5）。

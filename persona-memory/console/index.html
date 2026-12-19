@@ -378,7 +378,7 @@ function evoTab() {
   $('#tab-evo').innerHTML = `
     <div class="card" id="evogrowth"><div class="hint">加载…</div></div>
     <div class="card" id="evoctx"><div class="hint">加载…</div></div>
-    <div class="card"><div class="hint" style="margin-bottom:6px">能力舱（点一条开/关；关着的不注册工具、不占上下文）</div><div class="list" id="evocaps"></div></div>`
+    <div class="card"><div class="hint" style="margin-bottom:6px">能力舱（点一条开/关；关着的在调用时跳过那一路、不花那份成本）</div><div class="list" id="evocaps"></div></div>`
   loadEvo()
 }
 
