@@ -2283,6 +2283,14 @@ const SETTINGS = [
     ],
   },
   {
+    id: 'persona', name: '会话人格', icon: '●',
+    note: '输入框右边那颗人格按钮（现在叫「汐」）。开了以后任何会话默认都挂着它，不用每次手动点；按钮文字跟着人格名字走，也能自己改。',
+    items: [
+      { k: 'app.personaDefault', t: '默认所有会话都开', type: 'bool', h: '开 = 新会话一开就默认挂着人格；在某个会话里点一下只关那一个。' },
+      { k: 'app.personaLabel', t: '按钮名字', type: 'text', h: '留空 = 从人格卡里取名字（「我叫**汐**」→ 汐）；填了就按写的显示。' },
+    ],
+  },
+  {
     id: 'sources', name: '内容源', icon: '▤', custom: 'sources',
     note: '关掉一个源，下一轮扫描就不再抓它。',
   },

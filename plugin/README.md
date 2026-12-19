@@ -4,6 +4,8 @@
 
 在支持的 DSH 宿主上可以为单个会话开启汐。要定制角色，把自己的核心设定放在该宿主的世界之眼数据目录 `prompts/persona-core.md`；可选的 `prompts/persona-core.extra.md` 只追加内容。这两个文件留在私人数据目录，公开发行只附通用模板。启用后，宿主会报告最终设定文本的版本摘要，同一份设定在不同宿主应得到相同摘要。
 
+配置、记忆、人格文件等私人数据都在这个数据目录（`config.json`、`memory/`、`self/`、`prompts/`、`state/`）；安装包只带通用出厂默认（例如 `prompts/persona-core.md` 模板），升级插件只替换包里的默认文件，不会覆盖数据目录里的私人文件。
+
 - 使用 Node.js 22.13 或以上版本。检出这份源码后运行 `npm ci` 安装依赖。
 - 运行 `node test/baseline/capture-tools.mjs --check` 核对桌面、醒来、门房和 QQ 四种运行方式的工具注册。
 - 运行 `node --test test/unit/*.test.mjs` 核对模块及任务协议。见 [架构与部署](ARCHITECTURE.md)。
