@@ -8,7 +8,10 @@
 - 新 `lib/owner-explicit.mjs`：`userTextFromMessages`（只认 `role=user` 且 `source.kind=user`
   的正文）/ `ownerExplicitSignals`（按标点切小句，只认在说我说话方式的小句：
   `owner_explicit:short` / `owner_explicit:detail`。说的是视频 / 文章 / 书等别的对象、
-  疑问假设、夸奖批评都不算）。
+  疑问假设、夸奖批评、主人说他自己（「我说的有点多」）都不算）。
+  拿 6739 条主人原话晾过：旧版 9 条命中里有 4 条误伤（「具体讲义」「再详细看看乡愁」
+  「长短跑」「别太长」指视频时长），逐条加锚点和否定判断后是 5 条，都在讲我的表达
+  （「可以再讲的详细一点」「别写的详细」→ short、「要详细一点讲解」等）。
 - `index.js`：在 `systemPrompt` 注入的 effect 里挂 `agent/pre-step` 钩子——人格开着 +
   能力舱 `growth-dials` 开着时看新来的那条 user 消息，认到就 `queueSignals` 入队
   （`src=agent/pre-step`）；同一 turn 的同一段话不重复入队。下一次自动长势记轮时一起带走。
