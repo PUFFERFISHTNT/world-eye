@@ -6,6 +6,7 @@ import { readPromptLayer, readToolbookIndex, readCapabilityIndex, readLessonInde
 import { attachHttpRoutes } from './lib/host/http-routes.mjs'
 import { startWakeRuntime } from './lib/host/wake-runtime.mjs'
 import { attachSessionLanes } from './lib/host/session-lanes.mjs'
+import { attachOwnerExplicit } from './lib/host/owner-explicit.mjs'
 import { createHostMemorySubmit } from './lib/host/memory-submit.mjs'
 import { readMemoryRemoteBinding, readRemoteExplicitRecall } from './lib/host/memory-remote.mjs'
 import { sharedMemoryTarget } from './kernel/memory-target.mjs'
@@ -142,6 +143,10 @@ export function apply(ctx) {
      两个实例抢同一条消息、子进程自己又去唤醒，交接进程就是在这一步卡死的。
      子会话只给工具，不给心跳和嘴。 */
   const { doorDir, isChildSession, isDesktopHostProcess, isDoorRound, isQqLane, isTideDock, sessionPersona, standby, tide } = attachSessionLanes({ cfg, ctx, loadPrompt, pluginDir, readCapabilityIndex, readLessonIndex, readToolbookIndex, say, startSteer, world })
+
+  /* 主人当场说「以后短点 / 再细一点」→ owner_explicit 信号入队（从 persona-memory 0.3.7 镜像）。
+     只认最新一条 direct user 消息里的主人原话；门房/QQ 任务模板只抠「他说的原话」那一段。 */
+  attachOwnerExplicit(ctx, { root: world.root, say })
 
   /* ⭐ 2026-10-22 03:19 主人「你刚刚把自己关了[捂脸]」之后补的：
      hard 重启会把会话掐断，主人只看见窗口关了一下、一句解释都没有 —— 不能这样。

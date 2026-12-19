@@ -1,4 +1,5 @@
 // World Eye tool definitions. The host injects dependencies and owns registration.
+import { queueSignals } from '../../lib/growth.mjs'
 
 export function registerArchive(tool, deps) {
   tool({
@@ -32,12 +33,15 @@ export function registerWrite(tool, deps) {
     description: '写东西。target：brief（今天的简报）/ journal（给主人看的公开日记）/ private（只给自己的私人日记）/ '
       + 'letter（信）/ identity（我是谁）/ questions（没想通的问题）/ taste（我的口味）/ capabilities（我会什么）/ '
       + 'goals（主人给的目标 + 我的进度，跨醒来延续的就是这个文件）/ privacy（隐私红线）。\n'
-      + '简报和日记默认追加（一天可以写几次），identity/privacy 默认覆盖，goals/capabilities/questions 追加。',
+      + '简报和日记默认追加（一天可以写几次），identity/privacy 默认覆盖，goals/capabilities/questions 追加。\n'
+      + '可选 signal：写日记/简报时顺手留一句自评（如 self_judged:verbosity_down），先入长势队列，'
+      + '下一次自动长势记轮时带走；只认 self_judged / outcome / owner_explicit，夸奖批评会被忽略。',
     parameters: {
       target: { type: 'string', description: 'brief / journal / private / letter / identity / questions / taste / capabilities / goals / privacy' },
       content: { type: 'string', description: '正文（markdown 可以）' },
       append: { type: 'boolean', description: 'true=追加 false=覆盖（留空按 target 的默认）' },
       day: { type: 'string', description: '写哪一天（YYYY-MM-DD，默认今天）' },
+      signal: { type: 'string', description: '可选：自评信号，逗号分隔（self_judged:verbosity_down / outcome:fail / owner_explicit:short）；只认这三类' },
     },
     async execute(args) {
       const { cfg, dayKey, world } = deps
@@ -55,7 +59,11 @@ export function registerWrite(tool, deps) {
       if (fc.enabled && fc.autoSync !== false) {
         try { cloud = await world.feishuSync(target, day) } catch (e) { cloud = { ok: false, error: String(e?.message || e) } }
       }
-      return { ...r, feishu: cloud }
+      let signals = null
+      if (args.signal) {
+        try { signals = queueSignals(world.root, String(args.signal), { src: 'eye_write' }) } catch { /* 队列写不了不影响写文档 */ }
+      }
+      return { ...r, feishu: cloud, ...(signals ? { signals } : {}) }
     },
   })
 }
