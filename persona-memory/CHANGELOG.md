@@ -1,5 +1,22 @@
 # 更新记录
 
+## 0.3.9 — 2026-12-19
+
+outcome 从会话里自动认：以前长势的 outcome 只有「自动长势按有产出/失败记的 clean」和
+`eye_write` 的 signal；主人当场说「还是没修好 / 不对」或「好了 / 可以了」认不出来。
+
+- 新 `lib/outcome-auto.mjs`：`outcomeFeedbackSignals(text)` —— 只认主人当场对结果的反馈：
+  `outcome:fail`（「不对」「还是没修好」「你又搞错了」「没生效」「完全没改」）/
+  `outcome:clean`（整条就是「好了」「可以了」「搞定」「成了」这类确认短语）。
+  提前叮嘱（「别搞错了」「顺序别搞错」）、主人自指（「我看错了」）、系统卡顿（「又卡住了」）、
+  新任务里的「重做 / 重写」、疑问句、> 400 字的长消息都不算。拿 6225 条真主人原话扫过：
+  45 条 fail 命中逐条看都是真退回，2 条 clean 命中（「可以了」「好了」）。
+- `index.js` 的 `agent/pre-step` 钩子：同一段主人原话里同时认 `owner_explicit` 和 `outcome`，
+  一起 `queueSignals` 入队（下一个自动长势记轮带走）。
+- `lib/growth.mjs` `settleBatch`：`outcome:clean` 也计入 `counts.clean`（原来只数 `outcome:fail`）。
+- `eye_growth` 的工具说明补一句 outcome 也会从会话里自动认。
+- 单测 37 → 39：识别正反例；pre-step 认到退回/确认 → 入队 → 自动长势带走。
+
 ## 0.3.8 — 2026-12-19
 
 修 0.3.7 的重复入队：pre-step 拿到的 `messages` 是整个会话的列表，原来把所有 direct user 消息拼起来认，

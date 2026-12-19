@@ -11,6 +11,7 @@ import { writeDoc } from '../../lib/docs.mjs'
 import { readMood, feelMood } from '../../lib/mood-store.mjs'
 import * as growth from '../../lib/growth.mjs'
 import { ownerExplicitSignals, userTextFromMessages } from '../../lib/owner-explicit.mjs'
+import { outcomeFeedbackSignals } from '../../lib/outcome-auto.mjs'
 import * as caps from '../../lib/capabilities.mjs'
 import * as neuron from '../../lib/neuron.mjs'
 import { personaStatus, startPersona, stopPersona, personaCard, SELF_FILES } from '../../lib/persona.mjs'
@@ -454,5 +455,50 @@ test('index.js pre-step：主人当场说「以后短点」→ owner_explicit �
   const g = growth.loadGrowth(home)
   assert.equal(g.turns, 1)
   assert.deepEqual(g.batch[0].signals, ['owner_explicit:short'])
+  assert.equal(growth.pendingSignals(home).length, 0)
+})
+
+test('outcomeFeedbackSignals：当场退回 / 确认才认，叮嘱、自指、卡顿、新任务不算', () => {
+  const sig = outcomeFeedbackSignals
+  for (const s of ['不对啊，你去看看动漫角色的嘴，不是这样的啊这样重叠了啊', '还是没修好', '没修好啊',
+    '你又搞错了啊', '你完全没改啊', '全部都没改对', '不行不行，不能加噪音', '怎么又自己瞎改了', '没生效']) {
+    assert.deepEqual(sig(s), ['outcome:fail'], s)
+  }
+  for (const s of ['可以了', '好了', '好了！', '搞定', '成了']) assert.deepEqual(sig(s), ['outcome:clean'], s)
+  for (const s of ['又卡住了', '别搞错了', '顺序别搞错', '我看错了', '是不是没修好？', '好的', '以后短点',
+    '重做设置页面', '']) assert.deepEqual(sig(s), [], s)
+})
+
+test('index.js pre-step：主人当场退回 / 确认 → outcome 信号入队，自动长势记轮带走', async (t) => {
+  const { home, store } = await fresh(t)
+  const oldEnv = process.env.PERSONA_MEMORY_HOME
+  process.env.PERSONA_MEMORY_HOME = home
+  t.after(() => { if (oldEnv === undefined) delete process.env.PERSONA_MEMORY_HOME; else process.env.PERSONA_MEMORY_HOME = oldEnv })
+  let textFn = null
+  let preStep = null
+  const ctx = {
+    tools: { register: (d) => d },
+    logger: { info: () => {} },
+    inject: (_names, cb) => cb({
+      effect: (fn) => fn(),
+      systemPrompt: { section: (def) => { textFn = def.text; return def } },
+      on: (evt, fn) => { if (evt === 'agent/pre-step') preStep = fn; return () => {} },
+    }),
+  }
+  applyPlugin(ctx)
+  const msg = (text) => ({ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] })
+  startPersona({ home, pluginDir })
+  textFn()
+  await preStep({ messages: [msg('还是没修好')], turn: 1 }, () => {})
+  assert.deepEqual(growth.pendingSignals(home).map((x) => x.sig), ['outcome:fail'])
+  await preStep({ messages: [msg('好了')], turn: 2 }, () => {})
+  assert.deepEqual(growth.pendingSignals(home).map((x) => x.sig), ['outcome:fail', 'outcome:clean'])
+  const s = growth.loadGrowth(home)
+  growth.saveGrowth(home, { ...s, lastTickAt: Date.now() - 3600_000 })
+  store.remember({ gist: 'outcome pre-step 测试：写一条记忆算产出' })
+  textFn()
+  const g = growth.loadGrowth(home)
+  assert.equal(g.turns, 1)
+  assert.deepEqual(g.batch[0].signals, ['outcome:fail', 'outcome:clean'])
   assert.equal(growth.pendingSignals(home).length, 0)
 })
