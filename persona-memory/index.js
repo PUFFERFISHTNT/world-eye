@@ -25,6 +25,7 @@ import { createStore } from './lib/store.mjs'
 import { personaState } from './lib/persona.mjs'
 import { buildContextSection } from './lib/context.mjs'
 import { maybeAutoTick } from './lib/growth.mjs'
+import { writeProjection } from './lib/project.mjs'
 import * as caps from './lib/capabilities.mjs'
 import { registerPersonaMemoryTools } from './tools.mjs'
 
@@ -49,7 +50,8 @@ export function apply(ctx) {
   /* 开局注入：稳定前缀（人格卡）+ 按需披露（记忆投影短快照）。
    * 只有「启动人格系统」之后才有字；text 是函数，按钮一按就生效、人格文件一改前缀 hash 就变。
    * 顺手带自进化的自动长势：人格开着、能力舱 growth-dials 开着时，按时间闸（30 分钟）
-   * 看一次「上次 tick 之后有没有产出」，有就记一轮；记不上不影响注入。 */
+   * 看一次「上次 tick 之后有没有产出」，有就记一轮；结算后顺手刷新投影，刚变的旋钮
+   * 这一轮就出现在注入里。记不上不影响注入。 */
   try {
     if (typeof ctx.inject === 'function') {
       ctx.inject(['systemPrompt'], (sctx) => {
@@ -60,7 +62,10 @@ export function apply(ctx) {
             try {
               if (personaState(home).enabled && caps.on('growth-dials', home)) {
                 const r = maybeAutoTick(home, { actor: 'session' })
-                if (r?.sketched) say(`长势自动记了一轮（${r.clean ? '干净' : '不干净'}）`)
+                if (r?.sketched) {
+                  say(`长势自动记了一轮（${r.clean ? '干净' : '不干净'}）`)
+                  try { writeProjection(store, { home, pluginDir }) } catch { /* 投影刷不动就下一轮再刷 */ }
+                }
               }
             } catch { /* 长势记不上不影响注入 */ }
             return buildContextSection({ home, pluginDir }).text

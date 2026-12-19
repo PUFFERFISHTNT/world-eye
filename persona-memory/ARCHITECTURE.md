@@ -3,7 +3,7 @@
 `persona-memory` 只做人格 + 记忆。模块按职责分开，纯函数不碰 I/O，方便单测和离线验证。
 
 ```
-index.js                DSH 插件入口：建 store、注册工具、注入 systemPrompt section（人格开着时顺手 maybeAutoTick 记长势）
+index.js                DSH 插件入口：建 store、注册工具、注入 systemPrompt section（人格开着时顺手 maybeAutoTick 记长势，结算后刷投影）
 tools.mjs               16 个 eye_* 工具（参数根 type:'object' + additionalProperties:false）
 cordis.patch.yml        bundle patch（world-eye-persona-memory）
 prompts/persona-core.md 每轮人格卡默认文本（数据目录里的同名文件可覆盖）
@@ -20,7 +20,7 @@ lib/
   mood.mjs              六通道心情的物理层（半衰期 / 冲量 / 阻尼）
   mood-store.mjs        心情持久层（衰减、旧单轴迁移、history）
   neuron.mjs            事实链图、大脑布局（ lobes / bx-by 坐标）、激活
-  growth.mjs            自进化长势（四个旋钮 + 硬边界 + 10 轮结算；autoTick / maybeAutoTick 自动记轮）
+  growth.mjs            自进化长势（四个旋钮 + 硬边界 + 10 轮结算；autoTick / maybeAutoTick 自动记轮；cue 说清动了哪颗旋钮）
   capabilities.mjs      能力舱登记表 + 开关 + 使用记录 + 索引
   persona.mjs           人格文件、模板、人格卡、连续性链、启动/停用
   identity.mjs          连续性链（哈希链 + 人格指纹）
