@@ -10,7 +10,7 @@ import { localDay } from '../../lib/day.mjs'
 import { writeDoc } from '../../lib/docs.mjs'
 import { readMood, feelMood } from '../../lib/mood-store.mjs'
 import * as growth from '../../lib/growth.mjs'
-import { ownerExplicitSignals } from '../../lib/owner-explicit.mjs'
+import { ownerExplicitSignals, userTextFromMessages } from '../../lib/owner-explicit.mjs'
 import * as caps from '../../lib/capabilities.mjs'
 import * as neuron from '../../lib/neuron.mjs'
 import { personaStatus, startPersona, stopPersona, personaCard, SELF_FILES } from '../../lib/persona.mjs'
@@ -436,6 +436,15 @@ test('index.js pre-step：主人当场说「以后短点」→ owner_explicit �
   assert.equal(growth.pendingSignals(home).length, 1)
   // 不是主人亲口（source.kind 不是 user）不认
   await preStep({ messages: [{ role: 'user', source: { kind: 'tool' }, content: [{ type: 'text', text: '可以再细一点' }] }], turn: 3 }, () => {})
+  assert.equal(growth.pendingSignals(home).length, 1)
+  /* pre-step 的 messages 是整个会话的历史：旧的那句「以后短点」还在前面，新一轮只该看最新一条，
+     不能把旧话再认一遍 */
+  const history = [msg('以后短点'), { role: 'assistant', content: [{ type: 'text', text: '好' }] }, msg('今天天气怎么样')]
+  assert.equal(userTextFromMessages(history), '今天天气怎么样')
+  await preStep({ messages: history, turn: 4 }, () => {})
+  assert.equal(growth.pendingSignals(home).length, 1, '旧消息不能重认')
+  // 最新一条还是同一段话（pre-step 多步回调）不重复入队
+  await preStep({ messages: history, turn: 5 }, () => {})
   assert.equal(growth.pendingSignals(home).length, 1)
   // 自动长势记轮：写记忆算产出，把队里的 owner_explicit 带进这一批、清空队列
   const s = growth.loadGrowth(home)
