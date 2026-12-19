@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { createStore } from '../../lib/store.mjs'
 import { readMood, feelMood } from '../../lib/mood-store.mjs'
 import * as growth from '../../lib/growth.mjs'
+import * as caps from '../../lib/capabilities.mjs'
 import * as neuron from '../../lib/neuron.mjs'
 import { personaStatus, startPersona, stopPersona, personaCard, SELF_FILES } from '../../lib/persona.mjs'
 import { buildContextSection } from '../../lib/context.mjs'
@@ -164,6 +165,7 @@ test('自动长势结算后投影当场刷新：这一轮注入里就看到刚�
   const g = growth.loadGrowth(home)
   assert.equal(g.turns, 20)
   assert.ok(g.lastSettle?.moved?.length >= 1)
+  assert.equal(caps.usage(home)['growth-dials']?.note, 'auto-tick')
 })
 
 test('人格系统：默认关；按钮启动建模板/登记链/才注入；前缀 hash 稳定，改了人格才变', async (t) => {
@@ -310,6 +312,11 @@ test('工具注册：16 个 eye_* 工具挂上，参数根都是 object/addition
   assert.ok(cap.capabilities.length >= 6)
   const feel = await run('eye_feel', { mood: '踏实', note: '测试' })
   assert.ok(feel.value > 0)
+  /* 能力舱「最近使用」不能只接 degrade/semantic/fts：mood/growth/brain/memory-doc 也要记上 */
+  const used = caps.usage(home)
+  for (const id of ['brain-layout', 'memory-doc', 'growth-dials', 'mood-channels']) {
+    assert.ok(used[id]?.n >= 1, `${id} 的最近使用要记上`)
+  }
   const st = await run('eye_state', {})
   assert.equal(st.ok, true)
   assert.ok(st.health && typeof st.health.score === 'number')

@@ -64,6 +64,7 @@ export function apply(ctx) {
                 const r = maybeAutoTick(home, { actor: 'session' })
                 if (r?.sketched) {
                   say(`长势自动记了一轮（${r.clean ? '干净' : '不干净'}）`)
+                  try { caps.markUsed('growth-dials', 'auto-tick', home) } catch { /* 使用记录写不了不影响 */ }
                   try { writeProjection(store, { home, pluginDir }) } catch { /* 投影刷不动就下一轮再刷 */ }
                 }
               }

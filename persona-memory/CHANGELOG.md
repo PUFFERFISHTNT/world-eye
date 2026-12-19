@@ -1,5 +1,19 @@
 # 更新记录
 
+## 0.3.4 — 2026-12-19
+
+能力舱「最近使用」接全了：之前只有 degrade-search / semantic-recall / fts-index 三条在记，
+mood-channels / growth-dials / brain-layout / memory-doc 在控制台里永远显示「—（0 次）」，
+看不出它们是不是在用。
+
+- `eye_feel` → 记 `mood-channels`；`eye_growth`（view / tick / cue）→ 记 `growth-dials`；
+  `eye_brain` → 记 `brain-layout`；`eye_memory_doc` → 记 `memory-doc`；
+  `index.js` 的自动长势记完一轮 → 记 `growth-dials`（note `auto-tick`）。
+- `capabilities.mjs` 的 `memory-doc.how` 还写着 `node lib/memory-doc.mjs`（那是纯函数模块、没有 CLI），
+  改成 `eye_memory_doc（action=full|index|write）；渲染纯函数在 lib/memory-doc.mjs`。
+- 单测 33 条：工具跑过 eye_feel / eye_growth / eye_brain / eye_memory_doc 后 usage 里四条都有记录；
+  自动长势那条断言 usage 记到 `auto-tick`。
+
 ## 0.3.3 — 2026-12-19
 
 自进化的闭环 + 一处 0.3.1 漏改的说明。

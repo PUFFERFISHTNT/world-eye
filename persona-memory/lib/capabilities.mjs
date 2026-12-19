@@ -68,7 +68,7 @@ export const REGISTRY = [
     desc: '把记忆库渲染成全量 markdown（按天分组、时间倒序，含归档）；一条不删，字段压成一行避免结构冲突。',
     defaultEnabled: true, cost: { model: false, ms: '纯本地' },
     since: '2026-12-19', status: 'active', source: 'lib/memory-doc.mjs',
-    how: 'eye_memory_doc；node lib/memory-doc.mjs',
+    how: 'eye_memory_doc（action=full|index|write）；渲染纯函数在 lib/memory-doc.mjs',
   },
   {
     id: 'semantic-recall', name: '语义召回（本地向量）',
