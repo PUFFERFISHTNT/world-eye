@@ -110,7 +110,7 @@ const FREE_ROUTES = [
   [/^iluvatar-dsv41(-direct|-sub2api)?$/, /^dsv41$/],   // 天数自建 V4.1（自己的卡，不花现金）；-sub2api 是同一台机器的腾讯云反代，2026-11-29 补
   [/^qwen38$/, /^qwen38$/],                    // 天数自建 Qwen3.8
   [/^glm53$/, /^glm53$/],                      // 天数自建 GLM-5.3
-  [/^workbuddy$/, /^hy4free$/],                // WorkBuddy 免费反代
+  [/^workbuddy$/, /^(?:hy4free|deepseek-v4\.1-flash)$/],   // WorkBuddy 免费反代（hy4free；2026-12-07 起三车道用的 deepseek-v4.1-flash 也是 free 档，实测 credit 0，见 toolbook §45）
   [/^zhipu-glm$/, /^glm-4(\.5)?-flash$/],      // 智谱免费档
   [/aliyun-token-plan/, /.*/],                 // 预付的 token plan（钱已经付过了）
 ]

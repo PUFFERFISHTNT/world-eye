@@ -126,6 +126,7 @@ export function settleBatch(state, { why = '' } = {}) {
       const [kind, tag] = String(s).split(':')
       if (!SIGNAL_WHITELIST.has(kind)) { ignored.push(s); continue }
       if (kind === 'outcome' && tag === 'fail') counts.fail++
+      if (kind === 'outcome' && tag === 'clean') counts.clean++
       if (kind === 'self_judged' && tag === 'verbosity_down') counts.lowVerbosity++
       if (kind === 'self_judged' && tag === 'verbosity_up') counts.highVerbosity++
       if (kind === 'self_judged' && tag === 'too_dry') counts.dry++
