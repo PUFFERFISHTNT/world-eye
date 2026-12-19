@@ -1,5 +1,19 @@
 # 更新记录
 
+## 0.5.0 — 2026-12-20
+
+上下文压力提示（MemGPT 那条 memory pressure 的本地版）。
+
+- 新增 `lib/context-pressure.mjs`：`agent/pre-step` 时**异步**读这一会话文件最后一条 usage
+  （`inputTokens + cacheReadTokens + cacheWriteTokens`，跟世界之眼 `eye_context` 同一口径；
+  Node 22.15+ 用 `zlib.createZstdDecompress` 流式解压，按 mtime+size 缓存，不阻塞这一步）；
+  超过阈值就在下一次人格注入末尾附一句短提示——warn 档：「上下文压力（约 Xk / Yk，Z%）。顺手把
+  要紧的东西记下来（eye_remember / 日记 / 交接），别只留在上下文里」；critical 档改说「快到线了，
+  先停下手头不紧要的……别等换班时带丢」。
+- 上限取同一份 `config.json`：门房 `door.handover.softTokens`、QQ `qq.contextLimitTokens`、
+  其余 `contextPressure.defaultLimitTokens`（默认 200000）；阈值 `contextPressure.warnAt`（默认 0.70）、
+  `criticalAt`（默认 0.85）、`enabled`（默认开）。读不到会话文件 / 没有 zstd / 没到阈值都安静返回空串。
+- 新增 `test/unit/context-pressure.test.mjs`（7 条）。
 ## 0.4.1 — 2026-12-19
 
 控制台重做（跟世界之眼控制台同一套 UI）+ 修星图 + embedding 配置指南 + 控制台随 DSH 启停。

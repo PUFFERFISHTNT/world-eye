@@ -24,14 +24,16 @@ export function clipProjection(md, maxChars = DEFAULT_PROJECTION_BUDGET) {
   return `${(at > maxChars * 0.5 ? cut.slice(0, at) : cut).trimEnd()}\n> …（投影超预算已截断，细节用 eye_recall）`
 }
 
-export function buildContextSection({ home, pluginDir, projectionBudget = DEFAULT_PROJECTION_BUDGET } = {}) {
+export function buildContextSection({ home, pluginDir, projectionBudget = DEFAULT_PROJECTION_BUDGET, pressureNote = '' } = {}) {
   const enabled = !!personaState(home).enabled
   const card = enabled ? personaCard({ home, pluginDir }) : ''
   const rawProjection = enabled ? readProjection(home) : ''
   const projection = clipProjection(rawProjection, projectionBudget)
-  const text = !enabled
+  const body = !enabled
     ? ''
     : [card, projection ? `\n\n## 记忆投影（快照；细节用 eye_recall）\n${projection}` : ''].join('').trim()
+  const note = enabled && pressureNote ? String(pressureNote).trim() : ''
+  const text = !enabled ? '' : [body, note].filter(Boolean).join('\n\n')
   const prefixHash = card ? sha1(card) : ''
   return {
     enabled,
@@ -40,6 +42,7 @@ export function buildContextSection({ home, pluginDir, projectionBudget = DEFAUL
     prefixChars: [...card].length,
     projectionChars: [...projection].length,
     projectionTruncated: [...rawProjection].length > [...projection].length,
+    pressureChars: [...note].length,
     textChars: [...text].length,
     estTokens: Math.ceil([...text].length * 0.7),
   }

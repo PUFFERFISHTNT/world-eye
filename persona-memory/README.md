@@ -42,6 +42,18 @@
 - **归档**：按状态判——长期事实 / pinned / 已压进粗条 / 最近 120 天内被真回捞 ≥2 次都不沉底；
   搬走只挪进 `memory/archive/`，`deep=true` 或 `eye_commit action=read` 随时能找回来。
 
+## 上下文压力提示
+
+上下文用到上限的阈值时，在人格注入末尾附一句提醒（MemGPT memory pressure 的本地版）：
+
+- 来源：`agent/pre-step` 时异步读当前会话文件最后一条 usage（`inputTokens + cacheReadTokens + cacheWriteTokens`），
+  按会话 id 找 `$DSH_HOME/sessions/*/session-<id>/session.v4.jsonl.zstd`；读不到就安静跳过、不影响注入。
+- 上限：门房读 `config.door.handover.softTokens`，QQ 读 `config.qq.contextLimitTokens`，其余用
+  `contextPressure.defaultLimitTokens`（默认 200000）。阈值 `contextPressure.warnAt` 默认 0.70、
+  `criticalAt` 默认 0.85；`enabled: false` 可关。
+- 文案：warn 档提醒先把要紧的事写进 `eye_remember` / 日记 / 交接；critical 档说明快到线了、先收尾再继续。
+- 需要 Node 22.15+ 的 zstd 解压（没有该 API 或读不出 usage 时不提示）。
+
 ## 安装
 
 需要 Node.js 22.13+。这个包没有第三方依赖。

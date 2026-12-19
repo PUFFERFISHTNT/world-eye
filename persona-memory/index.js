@@ -26,6 +26,7 @@ import { personaState } from './lib/persona.mjs'
 import { readConfig } from './lib/config.mjs'
 import { PERSONA_SESSIONS_DIR, personaDefaultOn, personaIsOn } from './lib/session-persona.mjs'
 import { buildContextSection } from './lib/context.mjs'
+import { detectLane, pressureNote, pressureSettings, readContextTokens, resolveLimitTokens, sessionFileFor } from './lib/context-pressure.mjs'
 import { maybeAutoTick, queueSignals } from './lib/growth.mjs'
 import { ownerExplicitSignals, userTextFromMessages } from './lib/owner-explicit.mjs'
 import { outcomeFeedbackSignals } from './lib/outcome-auto.mjs'
@@ -49,6 +50,15 @@ export function apply(ctx) {
   const say = (msg) => { try { ctx.logger?.info?.(`[persona-memory] ${msg}`) } catch { /* 宿主 logger 不在就算了 */ } }
   const home = resolveHome()
   const store = createStore({ home, pluginDir })
+  /* 上下文压力提示（MemGPT memory pressure）：pre-step 时异步读这一会话最后一条 usage，
+     算好的提示按 sessionId 存住，下一次拼 systemPrompt 时附在人格注入末尾。 */
+  const pressureBySession = new Map()
+  const rememberPressure = (sid, note) => {
+    if (!sid) return
+    if (note) pressureBySession.set(sid, note)
+    else pressureBySession.delete(sid)
+    while (pressureBySession.size > 200) pressureBySession.delete(pressureBySession.keys().next().value)
+  }
   registerPersonaMemoryTools(ctx, { home, store, pluginDir, say })
   say(`人格记忆子系统已加载（数据目录 ${home}）`)
 
@@ -101,7 +111,10 @@ export function apply(ctx) {
                 }
               }
             } catch { /* 长势记不上不影响注入 */ }
-            return buildContextSection({ home, pluginDir }).text
+            try {
+              const note = sessionId !== undefined ? pressureBySession.get(String(sessionId)) || '' : ''
+              return buildContextSection({ home, pluginDir, pressureNote: note }).text
+            } catch { return '' }
           },
         }), 'persona-memory.personaPrompt')
 
@@ -130,6 +143,21 @@ export function apply(ctx) {
                   }
                 }
               } catch { /* 认信号出错不影响这一步继续 */ }
+              /* 上下文压力：fire-and-forget 读会话 usage，不阻塞这一步；下一轮注入带上提示。 */
+              try {
+                const agent = evt?.agent
+                const sid = agent?.session?.id ?? agent?.id
+                const p = pressureSettings(home)
+                if (sid !== undefined && p.enabled && personaState(home).enabled) {
+                  const file = sessionFileFor(sid, { root: process.cwd() })
+                  if (file) {
+                    readContextTokens(file).then((tokens) => {
+                      const limitTokens = resolveLimitTokens(home, { lane: detectLane() })
+                      rememberPressure(String(sid), pressureNote({ tokens, limitTokens, warnAt: p.warnAt, criticalAt: p.criticalAt }))
+                    }).catch(() => {})
+                  }
+                }
+              } catch { /* 压力读不出来不影响这一步继续 */ }
               return typeof next === 'function' ? next() : undefined
             })
             return () => { try { off?.() } catch { /* 卸不掉也不影响别的 */ } }

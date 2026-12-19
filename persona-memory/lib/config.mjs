@@ -15,6 +15,13 @@ export const DEFAULT_CONFIG = {
          输入框旁边那颗按钮的文字跟 persona.name（人格设置里的命名）走 */
     personaDefault: true,
   },
+  /* 上下文压力提示：用量超过阈值时在人格注入末尾附一句提醒，先把要紧的写进记忆再继续。 */
+  contextPressure: {
+    enabled: true,
+    warnAt: 0.70,
+    criticalAt: 0.85,
+    defaultLimitTokens: 200000,
+  },
 }
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
