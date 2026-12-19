@@ -6,18 +6,22 @@
  *   「但是日常有些不常用的工具可以不启用」「做一个类似控制台设置里面可以开关的」
  *   「平时你可以看到一个索引」「未开启的工具就是一个简单索引」「开启的工具才是详细信息」
  *
- * 为什么这么做：工具一多，模型每轮都要多答一道「该用哪个」，还白占上下文。
- *   workbench 把 15 个并成 12 个就是怕我挑错。能力舱反过来：**没开的能力根本不注册**，
- *   开的才注入完整说明。常驻核心控制在 12 个以内，其余默认关。
+ * 为什么这么做（源自世界之眼的能力舱，2026-11-17 主人的话）：
+ *   「我想让我们的插件包罗万象」「但是这些都是可选项，比如可以开启或者关闭的功能」
+ *   「平时你可以看到一个索引」「未开启的工具就是一个简单索引」「开启的工具才是详细信息」
+ *
+ * 在 persona-memory 里，能力舱是**功能开关**（不是工具注册闸门）：
+ *   16 个 eye_* 工具固定注册；关着的能力 = 调用时跳过那一路
+ *   （semantic-recall 不调 embedding、fts-index 不建/不查 FTS、degrade-search 不降级），
+ *   省的是那份时间和钱，返回里也不带那一路的 meta。
  *
  * 三样东西：
  *   1. `REGISTRY`（这份文件）—— 每条：id / 名字 / 一句话 / 默认开还是关 / 成本 / 状态 / 出处。
- *   2. `~/.dsh/world-eye/config.json` 的 `capabilities.<id>.enabled` —— 唯一真相；
- *      没写的走 REGISTRY 的默认。下一班更新工具清单；受注册闸门管理的工具在执行前重查开关。
+ *   2. `$PERSONA_MEMORY_HOME/config.json` 的 `capabilities.<id>.enabled` —— 唯一真相；
+ *      没写的走 REGISTRY 的默认。每次调用现读 config → 开关立刻生效（不用重启）。
  *   3. `self/capabilities-index.md` —— 自动生成的索引（控制台和提示词都读这一份的口径）。
  *
- * 提示词里只注入**两行**（promptIndex）：开着的名单 + 总条数。关着的名字不列全，
- * 要查走 `eye_cap`。把整份目录塞进提示词，等于自己造 AI 味（HANDOFF 第五节）。
+ * promptIndex() 给提示词留两行摘要：开着的名单 + 总条数。关着的名字不列全，要查走 `eye_cap`。
  * ============================================================================
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -171,7 +175,7 @@ export function setEnabled(id, enabled, home) {
     renameSync(tmp, cfgFile(h))
     // 写完顺手刷索引（下一班读到的就是新的）
     try { writeIndex(h) } catch { /* 索引刷不动不影响开关本身 */ }
-    return { ok: true, id: cap.id, enabled: Boolean(enabled), note: '下一班生效（进程启动时读；不用重启 DSH）' }
+    return { ok: true, id: cap.id, enabled: Boolean(enabled), note: '立刻生效（每次调用现读 config；不用重启）' }
   } catch (e) {
     return { ok: false, error: String(e?.message || e) }
   }
@@ -185,7 +189,7 @@ export function promptIndex(home) {
   if (!all.length) return ''
   return '\n\n## 🧩 能力舱（插件能力开关；详细说明用 eye_cap 查）\n\n'
     + `能力：开 ${onList.length} / 共 ${all.length}（${onList.map((x) => x.id).join(', ') || '一个没开'}）\n`
-    + `关着 ${offCount} 条：没开的能力不注册成工具、不占上下文；要开就说一声「开 <id>」，或在控制台「能力」页勾。改完下一班生效。\n`
+    + `关着 ${offCount} 条：关着的在调用时跳过那一路、不花那份成本（工具本身还在）；要开就 eye_cap action=on <id>，或在控制台「自进化」页勾。改完下次调用就生效。\n`
 }
 
 /** 自动生成 self/capabilities-index.md（人看的索引；控制台和提示词读同一份数据） */
@@ -197,7 +201,7 @@ export function writeIndex(home) {
   const md = `# 能力舱索引（自动生成，别手改）
 
 > 由 \`lib/capabilities.mjs\` 的 \`writeIndex()\` 生成，真相在 \`config.json\` 的 \`capabilities\`。
-> 每班提示词里只注入两行摘要；**关着的能力不注册、不占上下文**。控制台「能力」页可勾选，改完下一班生效。
+> 提示词里只注入两行摘要；**关着的能力在调用时跳过那一路、不花那份成本**（16 个 eye_* 工具固定注册）。控制台「自进化」页可勾选，改完下次调用就生效。
 
 生成时间：${new Date().toISOString()}
 
@@ -215,9 +219,9 @@ ${offList.map(line).join('\n') || '| — | — | — | — | — | — |'}
 
 ## 规矩
 
-- 默认关的：不注册工具、不进提示词、不 import。要用时在控制台勾，或在会话里说「开 <id>」。
-- 默认开的常驻能力控制在个位数；「12 个核心工具」是上限，别再往常驻里塞。
-- \`status=rejected\` 的不提供开关，是死结论（XERJ、WorldX），别重复做。
+- 默认关的：调用时跳过那一路（不调 embedding / 不建 FTS 索引 / 不降级）。要用时在控制台勾，或 eye_cap action=on <id>。
+- 默认开的常驻能力控制在个位数。
+- \`status=rejected\` 的不提供开关，是死结论（这条：external-vector-db），别重复做。
 - 每条能力要能自检：正常路径 / 关闭后确实不出现 / 开启后描述准确 → \`node --test test/unit/*.test.mjs\`
 `
   mkdirSync(join(HOME(home), 'self'), { recursive: true })
