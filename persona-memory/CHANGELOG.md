@@ -1,5 +1,21 @@
 # 更新记录
 
+## 0.3.5 — 2026-12-19
+
+自评信号进自动长势：以前 self_judged / outcome / owner_explicit 只能手动 `eye_growth tick` 传，
+自动长势只记「干净/有产出」一路；现在写日记/简报时顺手留的自评先入队，自动长势记轮时一起带走。
+
+- `lib/growth.mjs`：`queueSignals`（只认白名单，夸奖批评/不认识的不落盘，进 `ignored`）、`pendingSignals`、
+  `drainSignals`；队列落 `state/growth-signals.jsonl`。`autoTick`：队列里有信号也算证据
+  （有产出 / 失败 / 排队信号三样任一），记成轮时把队里的信号并进这一批，记成了才清空
+  （30 分钟闸没过或没记成轮，队列原样留着）。`growthView` 多给 `pendingSignals` 计数。
+- `tools.mjs`：`eye_write` 加可选 `signal`（逗号分隔，如 `self_judged:verbosity_down`），
+  返回里带 `signals: { queued, ignored, pending }`；`eye_growth` 的描述补一句这条路；
+  `eye_state` 的 growth 带 `pendingSignals`。
+- `scripts/growth.mjs` 补 `signal <sig…>`（入队）和 `pending`（看队列）两个命令。
+- 单测 33 → 34：自评队列（白名单过滤 / 30 分钟闸没到不吞 / 记轮时带走并清空）+
+  `eye_write` 带 signal 入队的工具断言（加在工具注册那条里）。
+
 ## 0.3.4 — 2026-12-19
 
 能力舱「最近使用」接全了：之前只有 degrade-search / semantic-recall / fts-index 三条在记，

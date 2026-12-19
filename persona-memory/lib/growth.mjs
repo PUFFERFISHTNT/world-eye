@@ -40,7 +40,11 @@ const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d)
 const round2 = (v) => Math.round(v * 100) / 100
 
 export function growthPaths(root) {
-  return { state: join(root, 'state', 'growth.json'), history: join(root, 'state', 'growth-history.jsonl') }
+  return {
+    state: join(root, 'state', 'growth.json'),
+    history: join(root, 'state', 'growth-history.jsonl'),
+    signals: join(root, 'state', 'growth-signals.jsonl'),
+  }
 }
 
 export function loadGrowth(root) {
@@ -171,6 +175,56 @@ export function settleTurn(root, { clean = false, signals = [], why = '', at = n
   return { state, moved, ignored, stage: state.stage }
 }
 
+/**
+ * 自评信号队列：我写日记/简报时顺手留一句自评（self_judged:verbosity_down 之类），
+ * 先落 state/growth-signals.jsonl，下一次自动长势记轮时一起带进那一批——
+ * 不用每回自评都单独跑一次 eye_growth tick。非白名单（夸奖/批评）一律不进队列。
+ */
+export function pendingSignals(root) {
+  let txt = ''
+  try { txt = readFileSync(growthPaths(root).signals, 'utf8') } catch { return [] }
+  const out = []
+  for (const line of txt.split('\n')) {
+    if (!line.trim()) continue
+    try {
+      const r = JSON.parse(line)
+      const sig = String(r?.sig || '').trim()
+      const kind = sig.split(':')[0]
+      if (sig && SIGNAL_WHITELIST.has(kind) && !IGNORED.has(kind)) out.push({ sig, at: r.at || '', src: r.src || '' })
+    } catch { /* 坏行跳过 */ }
+  }
+  return out
+}
+
+export function queueSignals(root, signals, { src = '', at = Date.now() } = {}) {
+  const list = (Array.isArray(signals) ? signals : String(signals || '').split(/[,，\n]/))
+    .map((s) => String(s).trim()).filter(Boolean)
+  const queued = []
+  const ignored = []
+  for (const sig of list) {
+    const kind = sig.split(':')[0]
+    if (!SIGNAL_WHITELIST.has(kind) || IGNORED.has(kind)) { ignored.push(sig); continue }
+    queued.push(sig)
+  }
+  if (queued.length) {
+    try {
+      mkdirSync(join(root, 'state'), { recursive: true })
+      const ts = new Date(at).toISOString()
+      appendFileSync(growthPaths(root).signals, queued.map((sig) => `${JSON.stringify({ at: ts, sig, src })}\n`).join(''), 'utf8')
+    } catch { /* 队列写不了不影响别的 */ }
+  }
+  return { ok: true, queued, ignored, pending: pendingSignals(root).length }
+}
+
+/** 取走队列（自动长势记完那一轮才清空；没记成轮就留着下次带）。 */
+export function drainSignals(root) {
+  const out = pendingSignals(root)
+  if (out.length) {
+    try { writeFileSync(growthPaths(root).signals, '', 'utf8') } catch { /* 清不掉下次还会带上 */ }
+  }
+  return out
+}
+
 /** 自动 tick：从上次 tick 到现在的证据（有产出、没失败）算一轮。 */
 export function autoTick(root, { actor = 'wake', signals = [], at = Date.now() } = {}) {
   const state = loadGrowth(root)
@@ -214,19 +268,23 @@ export function autoTick(root, { actor = 'wake', signals = [], at = Date.now() }
     const wakes = Array.isArray(st.wakes) ? st.wakes : []
     failed = wakes.some((w) => String(w.status || '') === 'failed' && Date.parse(w.ts || '') > since)
   } catch { /* 读不到 state 就当没失败 */ }
-  if (!wrote && !failed) {
+  const queued = pendingSignals(root)
+  if (!wrote && !failed && !queued.length) {
     state.lastTickAt = at
     state.updatedAt = new Date(at).toISOString()
     saveGrowth(root, state)
     return { sketched: false, reason: 'no-output', wrote, failed, turns: state.turns }
   }
   const clean = wrote && !failed
-  const sig = failed ? [...signals, 'outcome:fail'] : signals
-  const r = settleTurn(root, { clean, signals: sig, why: `自动：${actor} ${clean ? '有产出' : wrote ? '有产出但失败' : '没看到产出但失败了'}`, at: new Date(at).toISOString() })
+  const merged = [...queued.map((q) => q.sig), ...(Array.isArray(signals) ? signals : [])]
+  const sig = failed ? [...merged, 'outcome:fail'] : merged
+  const reasonText = clean ? '有产出' : wrote ? '有产出但失败' : failed ? '没看到产出但失败了' : '只有自评信号'
+  const r = settleTurn(root, { clean, signals: sig, why: `自动：${actor} ${reasonText}`, at: new Date(at).toISOString() })
+  if (queued.length) drainSignals(root)
   const s = loadGrowth(root)
   s.lastTickAt = at
   saveGrowth(root, s)
-  return { sketched: true, clean, wrote, failed, ...r, state: s }
+  return { sketched: true, clean, wrote, failed, tookSignals: queued.map((q) => q.sig), ...r, state: s }
 }
 
 /**
@@ -312,5 +370,6 @@ export function growthView(root) {
     stageCap: stage.cap,
     shown: cappedDials(s.dials, s.stage),
     line: growthLine(root),
+    pendingSignals: pendingSignals(root).length,
   }
 }

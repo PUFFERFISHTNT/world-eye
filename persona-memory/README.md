@@ -13,7 +13,7 @@
 | **记忆投影** | 一屏快照：心情 / 长势 / 长期事实 / 手边的事实 / 还没想通的问题 / 最近 / 和这句有关的（按 cue 挑）；每次写完自动刷新 |
 | **记忆大脑** | 事实链聚节点、同前缀分团、分脑区；重要性 + 新鲜度（越重要越醒目、越新越外圈）；召回/写入记激活，图上点亮当前会话用到的记忆 |
 | **心情** | 六通道（火/伤/乐/窘/趣/乏）各带半衰期；冲量与阻尼由词表和劲头算出来，不手填；30 分钟内同触发不重复计分 |
-| **自进化** | 长势（四个表达旋钮在硬边界里每 10 轮缓慢漂移，只认自评/结果/明确指令；人格开着时每轮注入按 30 分钟闸自动 tick，上次 tick 后写过记忆/日记/简报算一轮）＋ 能力舱（可选能力登记与开关）＋ 自我文档（revisions/questions/capabilities） |
+| **自进化** | 长势（四个表达旋钮在硬边界里每 10 轮缓慢漂移，只认自评/结果/明确指令；人格开着时每轮注入按 30 分钟闸自动 tick，上次 tick 后写过记忆/日记/简报算一轮；自评信号在写日记/简报时随手入队（eye_write 的 signal），自动 tick 记轮时一起带走）＋ 能力舱（可选能力登记与开关）＋ 自我文档（revisions/questions/capabilities） |
 | **体检** | 只读自愈评分：悬空引用 / 重复指纹 / 状态类没带键 / 依赖已失效的判断 / 待批积压 |
 
 ## 人格系统：按钮启动
@@ -96,7 +96,7 @@ prompts/persona-core.md          每轮人格卡（可以覆盖）
 state/persona.json               { enabled, startedAt }
 state/identity.json / continuity.jsonl / identity-card.md   连续性链
 state/mood.json                  心情（六通道 + history）
-state/growth.json / growth-history.jsonl   长势
+state/growth.json / growth-history.jsonl   长势（含自评信号队列 state/growth-signals.jsonl）
 state/recall-hits.json           每条被回捞几次 + 最近一次
 state/memory-activation.jsonl    激活记录（大脑图点亮）
 state/capability-usage.json      能力舱最近使用
@@ -117,9 +117,9 @@ worldview/claims.jsonl           世界观判断
 | `eye_projection` | 读或重新生成记忆投影（可给 cue） |
 | `eye_brain` | 大脑布局（事实链 + 脑区 + 激活）/ 记忆 / 事实链 / 世界观 星图数据 |
 | `eye_memory_doc` | 全量记忆 markdown / 紧凑索引 / 写 memory/full.md |
-| `eye_growth` | 自进化长势：view / tick（clean + signals）/ cue |
+| `eye_growth` | 自进化长势：view / tick（clean + signals）/ cue（写日记时的自评信号用 `eye_write` 的 signal 入队，自动 tick 带走） |
 | `eye_cap` | 能力舱：list / get / on / off |
-| `eye_write` / `eye_read` | 简报 / 公开日记 / 私人日记 / 信 / 自我文档 |
+| `eye_write` / `eye_read` | 简报 / 公开日记 / 私人日记 / 信 / 自我文档（write 可带 `signal` = 自评信号入队） |
 | `eye_self` | 读/写「我是谁」那组文件（read / append / replace） |
 | `eye_claim` | 世界观：add / list / point / build |
 | `eye_feel` | 说一句此刻心情（一个词 + 为什么 + 劲头），走六通道 |
@@ -132,7 +132,7 @@ worldview/claims.jsonl           世界观判断
 node scripts/memory-index.mjs [--days 120] [--no-archive]   # 归档 + 重建索引
 node scripts/semantic-index.mjs [--full] [--check]          # 语义向量索引：增量重建 / 只看状态
 node scripts/fts-index.mjs [--rebuild] [--stats] [--query "词"]  # SQLite FTS5 索引：增量 / 重建 / 查询
-node scripts/growth.mjs [view|cue|tick|init|auto]           # 长势：看 / 手动记一轮 / 初始化 / 自动 tick（可挂 cron）
+node scripts/growth.mjs [view|cue|tick|init|auto|signal|pending]  # 长势：看 / 手动记一轮 / 初始化 / 自动 tick / 自评信号入队 / 看队列
 node console/server.mjs                                    # 控制台
 ```
 
