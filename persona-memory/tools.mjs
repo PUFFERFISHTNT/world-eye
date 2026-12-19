@@ -314,6 +314,7 @@ export function registerPersonaMemoryTools(ctx, deps) {
     },
     async execute(args) {
       const res = feelMoodState(home, args)
+      try { caps.markUsed('mood-channels', String(res?.word || ''), home) } catch { /* 使用记录写不了不影响 */ }
       try { writeProjection(store, { home, pluginDir }) } catch { /* 投影下次再刷 */ }
       return res
     },
@@ -398,6 +399,7 @@ export function registerPersonaMemoryTools(ctx, deps) {
     },
     async execute(args) {
       const mode = String(args.mode || 'brain').toLowerCase()
+      try { caps.markUsed('brain-layout', mode, home) } catch { /* 使用记录写不了不影响 */ }
       if (mode === 'brain') {
         const rows = store.hot()
         const g = neuron.buildGraph(rows, { limit: Number(args.limit) || 120, includeSingles: true })
@@ -430,6 +432,7 @@ export function registerPersonaMemoryTools(ctx, deps) {
     },
     async execute(args) {
       const a = String(args.action || 'view').toLowerCase()
+      try { caps.markUsed('growth-dials', a, home) } catch { /* 使用记录写不了不影响 */ }
       if (a === 'tick') {
         const signals = String(args.signals || '').split(/[,，\n]/).map((x) => x.trim()).filter(Boolean)
         const r = growth.settleTurn(home, { clean: args.clean === true, signals, why: String(args.why || '') })
@@ -468,6 +471,7 @@ export function registerPersonaMemoryTools(ctx, deps) {
     },
     async execute(args) {
       const a = String(args.action || 'full').toLowerCase()
+      try { caps.markUsed('memory-doc', a, home) } catch { /* 使用记录写不了不影响 */ }
       if (a === 'index') return store.buildIndex()
       const doc = store.memoryDoc()
       if (a === 'write') {
