@@ -75,9 +75,38 @@ node --test persona-memory/test/unit/*.test.mjs
 node persona-memory/console/server.mjs      # → http://127.0.0.1:8793
 ```
 
-`PERSONA_MEMORY_PORT` 改端口；只监听 127.0.0.1。页面五个 tab：**记忆**（搜索 + 详情）、
-**记忆投影**（一屏快照 + 重新生成）、**记忆星图**（大脑 / 记忆 / 事实链 / 世界观，可缩放拖动）、
-**自进化**（长势 / 注入前缀 / 体检 / 能力舱开关）、**人格**（启动按钮、汇报、文件编辑、默认配置）。
+`PERSONA_MEMORY_PORT` 改端口；只监听 127.0.0.1。六个页签：**总览**（六张卡 + 最近记忆 + 注入前缀）、
+**记忆**（搜索 + 卡片 + 详情弹窗）、**记忆投影**（一屏快照 + 带 cue 重新生成）、
+**记忆星图**（大脑 / 记忆 / 事实链 / 世界观，可缩放拖动，点节点看详情）、
+**自进化**（长势 / 注入前缀 / 体检 / 能力舱开关 / 待批层 / embedding 模型指南）、
+**人格**（启动按钮、汇报、默认配置、会话人格按钮开关、文件编辑）。
+
+页面 UI 跟世界之眼控制台同一套（左侧导航 / 配色 / 卡片 / 字体）：**总览 / 记忆 / 记忆投影 /
+记忆星图 / 自进化 / 人格** 六个页签；星图渲染在 `console/starmap-view.js`（纯函数，带单测）。
+在 DSH 里由 `lib/settings-api.mjs` 随宿主自动拉起：DSH 打开就有，DSH 关闭（或宿主硬退出）
+控制台一起关掉，不 detach、`windowsHide` 不弹命令行窗口；手动 `node console/server.mjs` 也照常可用。
+
+## 语义召回（可选）：需要本地 embedding 模型
+
+**默认不需要任何 embedding 模型**：召回只走 BM25（字面）就够用。只有打开能力舱的
+`semantic-recall`（语义召回 · 本地向量）时，才需要本地 Ollama + embedding 模型，
+控制台「自进化」页里有同一份状态与配置指南：
+
+1. 安装并启动 [Ollama](https://ollama.com/download)（默认 `http://127.0.0.1:11434`，本机推理，不花 API 钱）。
+2. 拉模型：`ollama pull qwen3-embedding:0.6b`（约 640MB；也可换别的 embedding 模型，改配置并重建索引）。
+3. 需要改地址/模型/超时时存到数据目录 `config.json` 的 `embedding` 段（也可以在控制台表单里改）：
+
+   ```json
+   {
+     "embedding": { "url": "http://127.0.0.1:11434", "model": "qwen3-embedding:0.6b", "timeoutMs": 8000 }
+   }
+   ```
+
+4. 建向量索引（派生层 `memory/vectors.json` + `vectors.bin`）：
+   `node scripts/semantic-index.mjs`（首次全量，之后增量；`--check` 只看状态，`--full` 全重算）。
+5. 打开能力舱 `semantic-recall` 开关（等价于 `config.json` 的
+   `capabilities.semantic-recall.enabled=true`）。召回按 BM25 0.6 + 语义 0.4 混分；
+   拿不到向量时静默退回纯 BM25，不影响记忆读写。状态接口：`GET /api/embedding/status`。
 
 ## 设置页（DSH 设置 → 人格记忆）
 
@@ -88,6 +117,11 @@ node persona-memory/console/server.mjs      # → http://127.0.0.1:8793
 - **默认配置可改**：名字 / 账号 / 生日（`POST /api/persona-memory/config` → `config.json` 的 `persona` 段）；
 - **默认所有会话都开人格**开关（`config.json` 的 `app.personaDefault`，默认 true）；
 - **打开控制台**：没跑就自动拉起 `console/server.mjs`（127.0.0.1:8793）再开新标签页。
+
+宿主带 webServer 挂载设置接口时会自动起一次控制台（已在跑就不重复起），并把子进程挂在
+插件生命周期上（`ctx.effect` dispose 时 `SIGTERM` 关掉）；子进程带 `PERSONA_MEMORY_PARENT_PID`
+自己盯宿主，宿主硬退出也会在检查周期内退出。spawn 用 `windowsHide: true`、不 detached，
+不弹命令行窗口。
 
 同一份 `client.js` 还在会话输入框旁边（模型选择旁边）挂一颗**会话人格按钮**
 （`conversation.input.right`，`id: persona-memory-persona`）：
@@ -128,6 +162,11 @@ memory/index.sqlite               SQLite FTS5 全文索引（派生层，删了�
 config.json                      默认配置 + 能力舱开关
 worldview/claims.jsonl           世界观判断
 ```
+
+**私人文件**：上面这些都在数据目录里，不在插件包里。插件包只带 `prompts/persona-core.md`
+这份通用出厂默认人格；你写的 `prompts/persona-core.md` 覆盖、`self/*.md`、`config.json`、
+`memory/`、`state/` 更新插件时都不会被覆盖（`startPersona` 也只补缺的模板文件，不重写已有的）。
+默认配置里 `persona.name = "汐"`，`account` 和 `born` 都是空字符串（账号没有预设）。
 
 ## 工具（16 个）
 

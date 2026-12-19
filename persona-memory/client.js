@@ -161,6 +161,7 @@ window.__ModuleLoader__.load({
           h('div', { 'data-pm-kv': '' }, '记忆：', h('b', null, `热 ${mem.hot ?? 0} 条`), ` · 归档 ${mem.archived ?? 0} 条 · 已被取代 ${mem.superseded ?? 0} 条`),
           h('div', { 'data-pm-kv': '' }, '数据目录：', String(st.home || '')),
           h('div', { 'data-pm-kv': '' }, '本地控制台：', h('b', null, con.running ? `运行中` : `没在跑`), ` · ${con.url || 'http://127.0.0.1:8793'}`),
+          h('div', { 'data-pm-note': '' }, '随 DSH 打开自动启动、关闭一起关闭，不弹命令行窗口。'),
         ),
         h('div', { 'data-pm-sec': '' },
           h('div', { 'data-pm-h': '' }, '人格系统'),

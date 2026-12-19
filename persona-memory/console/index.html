@@ -3,460 +3,965 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>世界之眼 · 人格记忆</title>
+<title>人格记忆 · 控制台</title>
 <style>
-  :root { color-scheme: dark; --bg:#0b1020; --panel:#121a33; --line:#243055; --text:#dfe6ff; --dim:#8b97bd; --acc:#7ce0b0; --warn:#ffd479; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; background:var(--bg); color:var(--text); }
-  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line); }
-  header h1 { font-size:16px; margin:0; font-weight:600; }
-  header .st { color:var(--dim); font-size:12px; }
-  nav { display:flex; gap:6px; padding:10px 20px 0; }
-  nav button { background:transparent; border:1px solid var(--line); color:var(--dim); padding:6px 14px; border-radius:8px 8px 0 0; cursor:pointer; }
-  nav button.on { color:var(--text); border-bottom-color:var(--bg); background:var(--panel); }
-  main { padding:16px 20px 40px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  input[type=text], select, textarea { background:#0d1428; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font:inherit; }
-  textarea { width:100%; min-height:320px; font-family:ui-monospace,Menlo,monospace; font-size:13px; }
-  button { background:#1b2748; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 12px; cursor:pointer; }
-  button:hover { border-color:var(--acc); }
-  button.on { border-color:var(--acc); color:var(--acc); }
-  button.primary { background:#1e5c46; border-color:var(--acc); color:#d9ffe9; font-weight:600; padding:10px 18px; font-size:15px; }
-  button.primary.off { background:#4a2030; border-color:#ff8a7a; color:#ffd9d2; }
-  .list { display:flex; flex-direction:column; gap:6px; max-height:60vh; overflow:auto; }
-  .item { border:1px solid var(--line); border-radius:8px; padding:8px 10px; cursor:pointer; }
-  .item:hover { border-color:var(--acc); }
-  .item .g { font-size:14px; }
-  .item .m { color:var(--dim); font-size:12px; }
-  .detail { white-space:pre-wrap; }
-  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
-  @media (max-width:900px) { .grid2 { grid-template-columns: 1fr; } }
-  .kv { display:grid; grid-template-columns: 110px 1fr; gap:4px 10px; font-size:13px; }
-  .kv span:nth-child(odd) { color:var(--dim); }
-  svg text { fill:#9fb0d8; font-size:10px; }
-  .node { cursor:pointer; }
-  .node:hover circle.core { stroke:#fff; stroke-width:1.6; }
-  .hint { color:var(--dim); font-size:12px; }
-  .pill { border:1px solid var(--line); border-radius:999px; padding:1px 8px; font-size:11px; color:var(--dim); }
-  .banner { padding:10px 14px; border-radius:8px; margin-bottom:12px; border:1px solid var(--line); }
-  .banner.on { border-color:var(--acc); color:#d9ffe9; }
-  .banner.off { border-color:var(--warn); color:var(--warn); }
-  .files button { display:block; width:100%; text-align:left; margin-bottom:4px; }
-  .files button.on { border-color:var(--acc); color:var(--acc); }
-  .legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--dim); }
-  .legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:-1px; }
-  pre.md { white-space:pre-wrap; font-family:ui-monospace,Menlo,monospace; font-size:13px; line-height:1.65; margin:0; }
+  :root{
+    --bg:#0a0f15; --panel:#0e1620; --line:#1d2a3a; --txt:#dbe4ef; --dim:#8497ad;
+    --cyan:#57d9d0; --gold:#ffc65c; --red:#ff7b7b; --violet:#c79bff; --green:#7ed88a;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{height:100%}
+  body{margin:0;background:radial-gradient(1200px 700px at 72% -10%,#122232 0%,#0a0f15 58%,#070b10 100%);color:var(--txt);
+    font:14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB",sans-serif;-webkit-font-smoothing:antialiased}
+  #app{display:flex;height:100vh;overflow:hidden}
+  a{color:var(--cyan)}
+
+  /* ── 侧栏 ── */
+  .side{width:192px;flex:0 0 192px;border-right:1px solid var(--line);background:rgba(8,13,19,.7);backdrop-filter:blur(10px);
+    display:flex;flex-direction:column;padding:16px 10px}
+  .brand{display:flex;align-items:center;gap:8px;padding:4px 10px 18px;font-size:14px;letter-spacing:.4px}
+  .brand b{font-weight:600}
+  .brand em{font-style:normal;color:var(--dim);font-size:11px}
+  .pulse{width:7px;height:7px;border-radius:50%;background:var(--cyan);animation:p 2.8s infinite}
+  @keyframes p{0%{box-shadow:0 0 0 0 rgba(87,217,208,.55)}70%{box-shadow:0 0 0 9px rgba(87,217,208,0)}100%{box-shadow:0 0 0 0 rgba(87,217,208,0)}}
+  #nav{display:flex;flex-direction:column;gap:2px;overflow-y:auto;min-height:0}
+  #nav a{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;color:var(--dim);text-decoration:none;font-size:13px}
+  #nav a i{font-style:normal;width:14px;text-align:center;opacity:.8;font-size:12px}
+  #nav a:hover{background:rgba(255,255,255,.045);color:var(--txt)}
+  #nav a.on{background:rgba(87,217,208,.13);color:var(--cyan)}
+  .side-foot{margin-top:auto;padding:12px 10px 4px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);word-break:break-all}
+  .side-foot .mood{display:flex;align-items:baseline;gap:6px;margin-bottom:3px}
+  .mo-val{font-size:20px;color:var(--txt);font-weight:600;letter-spacing:-.5px}
+  .mo-word{color:var(--cyan)}
+  .mini{opacity:.75;font-size:11px;line-height:1.6}
+
+  /* ── 主体 ── */
+  main{flex:1;min-width:0;overflow:auto;overflow-x:hidden;padding:26px 34px 56px}
+  .page-head{margin-bottom:18px}
+  h1{font-size:21px;font-weight:600;margin:0 0 3px;letter-spacing:.2px}
+  .lead{color:var(--dim);margin:0;font-size:12.5px;max-width:760px}
+  .loading,.empty{color:var(--dim);padding:26px 2px;font-size:13px}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:11px;margin-bottom:16px}
+  .grid.overview-cards{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+  .grid.overview-cards .card{padding:12px 12px 10px}
+  .grid.overview-cards .card .big{font-size:20px;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .grid.overview-cards .card .sub{font-size:10.8px;line-height:1.45}
+  @media (max-width:1180px){.grid.overview-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media (max-width:680px){.grid.overview-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .card{border:1px solid var(--line);border-radius:13px;padding:15px 16px 13px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));min-width:0}
+  .card .k{font-size:11.5px;color:var(--dim);letter-spacing:.5px}
+  .card .big{font-size:24px;font-weight:600;margin:5px 0 1px;letter-spacing:-.4px}
+  .card .big.ok{color:var(--cyan)}
+  .card .big.warn{color:var(--gold)}
+  .card .big.red{color:var(--red)}
+  .card .sub{font-size:11.5px;color:var(--dim)}
+  .bar{height:3px;border-radius:3px;background:rgba(255,255,255,.07);margin-top:11px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#57d9d0,#8fe9e1)}
+  .panel{border:1px solid var(--line);border-radius:13px;padding:15px 17px;margin:12px 0;background:rgba(255,255,255,.018);min-width:0}
+  .panel h3{margin:0 0 9px;font-size:12px;color:var(--dim);font-weight:500;letter-spacing:.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .panel h3 b{color:var(--txt);font-weight:600;font-size:12.5px}
+  .cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+  @media (max-width:1000px){.cols2{grid-template-columns:1fr}}
+  pre.md{white-space:pre-wrap;word-break:break-word;font:12px/1.8 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c0cddd;margin:0;max-height:520px;overflow:auto}
+  .paper{border:1px solid var(--line);border-radius:13px;padding:18px 22px;background:rgba(255,255,255,.015);min-height:200px}
+  .hint{color:var(--dim);font-size:11.5px;line-height:1.65}
+
+  /* ── 通用控件 ── */
+  button{background:rgba(87,217,208,.12);color:var(--cyan);border:1px solid rgba(87,217,208,.28);border-radius:8px;padding:7px 15px;cursor:pointer;font:inherit;font-size:12.5px}
+  button:hover{background:rgba(87,217,208,.2)}
+  button[disabled]{opacity:.45;cursor:default}
+  button.primary{background:rgba(87,217,208,.2);border-color:rgba(87,217,208,.5);color:#bff3ec;font-weight:600}
+  button.danger{background:rgba(255,123,123,.12);border-color:rgba(255,123,123,.36);color:#ffb3b3}
+  button.ghost{background:transparent;border-color:var(--line);color:var(--dim)}
+  button.ghost:hover{color:var(--txt);border-color:rgba(87,217,208,.35)}
+  .btnrow{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+  input[type=text],input[type=number],select,textarea{background:#0c141d;border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:8px 11px;font:inherit;font-size:12.5px;outline:none;min-width:0}
+  input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{border-color:rgba(87,217,208,.55)}
+  .searchbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+  .searchbar input[type=text]{flex:1 1 240px;max-width:480px}
+  .searchbar select{min-width:104px}
+  .tabs{display:inline-flex;gap:3px;background:rgba(255,255,255,.045);padding:3px;border-radius:9px}
+  .tabs button{background:none;border:0;color:var(--dim);padding:6px 13px;border-radius:7px;font-size:12px}
+  .tabs button.on{background:rgba(87,217,208,.16);color:var(--cyan)}
+  .pill{font-size:10.5px;line-height:1.6;border-radius:20px;padding:1px 9px;border:1px solid #24384c;color:var(--dim);white-space:nowrap;display:inline-block}
+  .pill.ok{color:var(--cyan);background:rgba(87,217,208,.1);border-color:rgba(87,217,208,.32)}
+  .pill.warn{color:var(--gold);background:rgba(255,198,92,.1);border-color:rgba(255,198,92,.32)}
+  .pill.bad{color:var(--red);background:rgba(255,123,123,.1);border-color:rgba(255,123,123,.36)}
+  .pill.idle{color:var(--dim);background:rgba(255,255,255,.03)}
+  .pill.violet{color:var(--violet);background:rgba(199,155,255,.1);border-color:rgba(199,155,255,.32)}
+  .banner{padding:10px 14px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line);font-size:12.5px;line-height:1.7}
+  .banner.on{border-color:rgba(87,217,208,.4);background:rgba(87,217,208,.07);color:#c9f5ef}
+  .banner.off{border-color:rgba(255,198,92,.36);background:rgba(255,198,92,.06);color:#ffe4b0}
+  .msg{font-size:11.5px;color:var(--cyan);line-height:1.5}
+  .msg.bad{color:var(--red)}
+
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 4px}
+  .kv div{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:rgba(255,255,255,.012);min-width:0}
+  .kv span{display:block;font-size:10.5px;color:var(--dim)}
+  .kv b{font-size:16px;font-weight:600;letter-spacing:-.3px;word-break:break-word}
+  .kvline{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 12px;font-size:12px;line-height:1.75;margin:6px 0}
+  .kvline span:nth-child(odd){color:var(--dim)}
+  .kvline span:nth-child(even){word-break:break-word}
+
+  /* ── 记忆卡片 ── */
+  .results{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:9px}
+  .mcard{border:1px solid var(--line);border-radius:11px;padding:13px 15px;cursor:pointer;background:rgba(255,255,255,.018);transition:.15s;min-width:0}
+  .mcard:hover{border-color:rgba(87,217,208,.35);background:rgba(255,255,255,.03)}
+  .mcard .row{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--dim);align-items:center}
+  .mcard h3{font-size:13.5px;margin:5px 0 3px;line-height:1.5;font-weight:500;word-break:break-word}
+  .mcard p{font-size:11.5px;color:var(--dim);margin:0 0 7px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .tags{display:flex;flex-wrap:wrap;gap:5px}
+  .tags span{font-size:10px;color:#7b90a7;border:1px solid #223244;border-radius:20px;padding:0 7px}
+  .modal{position:fixed;inset:0;background:rgba(3,6,10,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:28px}
+  .modal-in{position:relative;width:min(720px,100%);max-height:84vh;overflow:auto;background:#0c141d;border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+  .modal-in h2{font-size:16px;margin:6px 0 10px;line-height:1.55;font-weight:600}
+  .modal-in .x{position:absolute;top:10px;right:14px;background:none;border:0;color:var(--dim);font-size:20px;cursor:pointer;padding:2px 6px}
+  .modal-in .x:hover{color:var(--txt)}
+  .d-detail{font-size:12.5px;color:#c3d1e1;line-height:1.85;white-space:pre-wrap;margin:8px 0}
+  .d-why{font-size:12px;color:var(--dim);border-left:2px solid var(--cyan);padding-left:10px;margin:10px 0;white-space:pre-wrap}
+  .d-meta{font-size:10.5px;color:#5e7188;font-family:ui-monospace,Menlo,monospace;word-break:break-all;margin-top:10px}
+  .rawjson{width:100%;margin-top:10px;background:#080d13;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:11px/1.7 ui-monospace,Menlo,monospace;color:#8fa6bd;white-space:pre-wrap;max-height:260px;overflow:auto}
+
+  /* ── 星图 ── */
+  .brain-bar{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .brain-seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;background:#0b1119}
+  .brain-seg button{border:0;background:transparent;color:var(--dim);padding:6px 17px;border-radius:7px;font-size:12px;line-height:1.25;letter-spacing:.3px}
+  .brain-seg button:hover{color:var(--txt);background:rgba(255,255,255,.03)}
+  .brain-seg button.on{color:#9fe3d8;background:rgba(87,217,208,.14);box-shadow:inset 0 0 0 1px rgba(87,217,208,.26)}
+  .stat{font-size:11.5px;color:var(--dim);margin-left:auto;min-width:110px;text-align:right}
+  .legend{display:flex;gap:14px;margin:2px 0 10px;font-size:11px;color:var(--dim);flex-wrap:wrap}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .map-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}
+  @media (max-width:1000px){.map-layout{grid-template-columns:1fr}}
+  .brain-wrap{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    height:clamp(460px,64vh,780px);background:radial-gradient(ellipse at 50% 45%,#0c1620 0%,#070b10 70%)}
+  #mapsvg{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  .brain-wrap .hint{position:absolute;left:12px;bottom:10px;font-size:10.5px;color:#5e7188;pointer-events:none}
+  svg text{fill:#8497ad;font-size:10px}
+  .node{cursor:pointer}
+  .node:hover circle.core{stroke:#fff;stroke-width:1.6}
+  .map-detail{border:1px solid var(--line);border-radius:13px;padding:14px 16px;background:rgba(255,255,255,.018);min-height:220px;max-height:clamp(460px,64vh,780px);overflow:auto;min-width:0}
+  .map-detail h3{font-size:14px;margin:6px 0 8px;line-height:1.55;font-weight:600;word-break:break-word}
+  .map-detail .k{font-size:11px;color:var(--dim);letter-spacing:.5px;margin-bottom:6px}
+  .vlist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .vitem{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:rgba(255,255,255,.015)}
+  .vitem .row{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--dim);align-items:center}
+  .vitem p{margin:4px 0 0;font-size:12px;line-height:1.65;color:#c3d1e1}
+
+  /* ── 设置/人格/能力舱 ── */
+  .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid rgba(29,42,58,.55);font-size:12.5px}
+  .setrow:last-child{border-bottom:0}
+  .setrow>span:first-child{display:flex;flex-direction:column;min-width:0;flex:1}
+  .setrow b{font-weight:500;color:var(--txt);font-size:12.5px}
+  .setrow em{font-style:normal;color:var(--dim);font-size:11px;margin-top:2px;line-height:1.55}
+  .setrow input[type=text]{min-width:180px;max-width:260px}
+  .switch{appearance:none;width:34px;height:19px;border-radius:20px;background:#1b2836;position:relative;cursor:pointer;transition:.15s;flex:0 0 auto;border:0;margin:0;padding:0}
+  .switch::after{content:'';position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#7d8ea3;transition:.15s}
+  .switch:checked{background:rgba(87,217,208,.3)}
+  .switch:checked::after{left:17px;background:var(--cyan)}
+  .switch:disabled{opacity:.4;cursor:default}
+  .cap-row{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid rgba(29,42,58,.55)}
+  .cap-row:last-child{border-bottom:0}
+  .cap-main{flex:1;min-width:0}
+  .cap-main .t{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}
+  .cap-main .t b{font-weight:600}
+  .cap-main .t code{font-size:10.5px;color:#7b90a7;font-family:ui-monospace,Menlo,monospace}
+  .cap-main .d{font-size:11.5px;color:var(--dim);line-height:1.65;margin-top:3px}
+  .cap-main .h{font-size:11px;color:#6f8399;line-height:1.6;margin-top:4px}
+  .cap-main .h code{font-size:10.5px;background:rgba(255,255,255,.05);padding:1px 4px;border-radius:4px;word-break:break-all}
+  .dialog-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+  @media (max-width:900px){.dialog-grid{grid-template-columns:1fr}}
+  .self-nav{display:flex;flex-direction:column;gap:2px;padding:4px;border:1px solid var(--line);border-radius:12px;background:rgba(8,13,19,.5)}
+  .self-nav button{display:flex;align-items:center;gap:9px;justify-content:space-between;width:100%;background:none;border:0;color:var(--dim);padding:8px 10px;border-radius:8px;font-size:12px;text-align:left}
+  .self-nav button:hover{background:rgba(255,255,255,.045);color:var(--txt)}
+  .self-nav button.on{background:rgba(87,217,208,.13);color:var(--cyan)}
+  .self-nav button i{font-style:normal;font-size:10px;color:#5e7188}
+  .self-editor{width:100%;min-height:46vh;background:#0c141d;border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--txt);font:12.5px/1.9 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical;outline:none}
+  .self-editor:focus{border-color:rgba(87,217,208,.5)}
+  .steps{margin:8px 0 0;padding-left:20px;font-size:12px;color:#c3d1e1;line-height:1.9}
+  .steps li{margin:2px 0}
+  .steps code,.guide code{font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(255,255,255,.06);border-radius:4px;padding:1px 5px;color:#a9e7e2;word-break:break-all}
+  .codeblock{background:#080d13;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:11px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;color:#8fa6bd;white-space:pre-wrap;margin:8px 0;overflow:auto}
+  .guide{border-color:rgba(199,155,255,.28);background:linear-gradient(180deg,rgba(199,155,255,.045),rgba(255,255,255,.012))}
+  .guide h3 b{color:#e2d4ff}
+  .embed-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  .embed-form input[type=text]{flex:1 1 200px;max-width:320px}
+  .embed-form input[type=number]{width:92px}
+  .dial-row{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--dim);margin:5px 0}
+  .dial-row span:first-child{width:64px;flex:0 0 64px}
+  .dial-row .bar{flex:1;margin:0}
+  .dial-row b{width:42px;text-align:right;font-weight:500;color:var(--txt);font-size:11.5px}
+  .stage-pill{font-size:12px;color:var(--cyan);border:1px solid rgba(87,217,208,.32);background:rgba(87,217,208,.1);border-radius:20px;padding:2px 11px}
+  .staged-item{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(29,42,58,.55);font-size:12px}
+  .staged-item:last-child{border-bottom:0}
+
+  @media (max-width:760px){
+    .side{width:60px;flex:0 0 60px;padding:12px 6px}
+    .brand b,.brand em,#nav a span,.side-foot{display:none}
+    #nav a{justify-content:center;padding:9px 0}
+    main{padding:18px 14px 44px}
+    .stat{margin-left:0;text-align:left}
+    .brain-seg button{padding:6px 12px}
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>世界之眼 · 人格记忆</h1>
-  <span class="st" id="home"></span>
-</header>
-<nav>
-  <button data-tab="memory" class="on">记忆</button>
-  <button data-tab="project">记忆投影</button>
-  <button data-tab="map">记忆星图</button>
-  <button data-tab="evo">自进化</button>
-  <button data-tab="persona">人格</button>
-</nav>
-<main>
-  <section id="tab-memory"></section>
-  <section id="tab-project" hidden></section>
-  <section id="tab-map" hidden></section>
-  <section id="tab-evo" hidden></section>
-  <section id="tab-persona" hidden></section>
-</main>
-<script>
-const $ = (s, r=document) => r.querySelector(s)
-const $$ = (s, r=document) => [...r.querySelectorAll(s)]
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
-const api = (u, opt) => fetch(u, opt).then((r) => r.json())
-const TABS = ['memory','project','map','evo','persona']
+<div id="app">
+  <aside class="side">
+    <div class="brand"><span class="pulse"></span><b>人格记忆</b><em>控制台</em></div>
+    <nav id="nav"></nav>
+    <div class="side-foot" id="side-foot">载入中…</div>
+  </aside>
+  <main id="main"><div class="loading">正在把记忆铺开…</div></main>
+</div>
 
-/* ── tabs ── */
-$$('nav button').forEach((b) => b.onclick = () => {
-  $$('nav button').forEach((x) => x.classList.toggle('on', x === b))
-  for (const t of TABS) $('#tab-'+t).hidden = t !== b.dataset.tab
-  if (b.dataset.tab === 'memory') loadMemory()
-  if (b.dataset.tab === 'project') loadProject()
-  if (b.dataset.tab === 'map') loadMap()
-  if (b.dataset.tab === 'evo') loadEvo()
-  if (b.dataset.tab === 'persona') loadPersona()
+<script type="module">
+import { mapSvg as renderStarMap, KIND_LABEL } from './starmap-view.js'
+
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const api = async (u, opt) => {
+  const r = await fetch(u, opt)
+  const j = await r.json().catch(() => null)
+  if (!r.ok || !j || j.ok === false) throw new Error(j?.error || `${r.status} ${u}`)
+  return j
+}
+const post = (u, body) => api(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+const fmtTime = (v) => {
+  if (!v) return '—'
+  const d = new Date(v)
+  if (Number.isNaN(d.getTime())) return String(v)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+const shortTime = (v) => fmtTime(v).slice(5)
+const kindPill = (k) => `<span class="pill ${k === 'correction' ? 'bad' : k === 'preference' || k === 'world' ? 'warn' : k === 'question' ? 'violet' : k === 'insight' ? 'ok' : ''}">${esc(KIND_LABEL[k] || k || '记下')}</span>`
+const shellHome = (p) => String(p || '').replace(/^\/Users\/[^/]+/, '~').replace(/^\/home\/[^/]+/, '~')
+
+const NAV = [
+  { id: 'overview', name: '总览', icon: '◉' },
+  { id: 'memory', name: '记忆', icon: '✳' },
+  { id: 'project', name: '记忆投影', icon: '▤' },
+  { id: 'map', name: '记忆星图', icon: '❖' },
+  { id: 'evo', name: '自进化', icon: '🧩' },
+  { id: 'persona', name: '人格', icon: '☺' },
+]
+const S = { view: 'overview', summary: null, mapMode: 'brain', mapData: null, mapNodes: [], mapView: null, mapToken: 0, viewToken: 0 }
+
+/* 运行时错误条：白块时一眼看到是哪一行报的。 */
+window.addEventListener('error', (e) => {
+  try {
+    let el = document.getElementById('__pmErrBar')
+    if (!el) {
+      el = document.createElement('div'); el.id = '__pmErrBar'
+      el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#5a1220;color:#fff;font:11px/1.5 ui-monospace,monospace;padding:6px 10px;white-space:pre-wrap;max-height:35vh;overflow:auto'
+      document.body.appendChild(el)
+    }
+    el.textContent += `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}\n`
+  } catch { /* ignore */ }
 })
 
-/* ── 记忆 ── */
-async function loadMemory() {
-  const q = $('#mq')?.value || ''
-  const kind = $('#mk')?.value || ''
-  const r = await api(`/api/memory?q=${encodeURIComponent(q)}&kind=${encodeURIComponent(kind)}&limit=50`)
-  $('#mlist').innerHTML = (r.records || []).map((x) => `
-    <div class="item" data-id="${esc(x.id)}">
-      <div class="g">${esc(x.gist)}</div>
-      <div class="m">${esc(x.ts || '').slice(0,16).replace('T',' ')} · ${esc(x.kind)} ${x.replaced ? '· 已被取代' : ''} ${(x.tags||[]).map(t=>`<span class="pill">${esc(t)}</span>`).join(' ')}${(x.matched||[]).length ? ' · 命中 ' + esc(x.matched.join(' ')) : ''}</div>
-    </div>`).join('') || '<div class="hint">没有结果。</div>'
-  $$('#mlist .item').forEach((el) => el.onclick = async () => {
-    const d = await api('/api/memory/' + encodeURIComponent(el.dataset.id))
-    $('#mdetail').innerHTML = d.ok ? `<pre class="detail">${esc(JSON.stringify(d.record, null, 2))}</pre>` : '<div class="hint">没有这条。</div>'
-  })
+function renderNav() {
+  const el = $('#nav')
+  if (!el) return
+  el.innerHTML = NAV.map((v) => `<a href="#${v.id}" class="${S.view === v.id ? 'on' : ''}" title="${v.name}"><i>${v.icon}</i><span>${v.name}</span></a>`).join('')
+  for (const a of $$('#nav a')) a.onclick = (e) => { e.preventDefault(); location.hash = a.getAttribute('href').slice(1) }
 }
 
-function memoryTab() {
-  $('#tab-memory').innerHTML = `
-    <div class="card">
-      <div class="row">
-        <input id="mq" type="text" placeholder="搜记忆（关键词）" style="flex:1;min-width:200px">
-        <select id="mk"><option value="">全部</option><option>insight</option><option>note</option><option>question</option><option>correction</option><option>preference</option><option>world</option></select>
-        <button id="mgo">搜</button>
-      </div>
+function renderFoot() {
+  const el = $('#side-foot')
+  if (!el) return
+  const s = S.summary
+  if (!s) { el.innerHTML = '<div class="mini">载入中…</div>'; return }
+  const mem = s.memory || {}
+  const p = s.persona || {}
+  const mood = s.mood || {}
+  const g = s.growth || {}
+  el.innerHTML = `
+    <div class="mood"><span class="mo-val">${mood.value == null ? '—' : Math.round(Number(mood.value))}</span><span class="mo-word">${esc(mood.word || '还没记心情')}</span></div>
+    <div class="mini">记忆 ${mem.hot ?? 0} 热 · ${mem.archived ?? 0} 归档</div>
+    <div class="mini">人格 ${p.enabled ? '已启动' : '未启动'} · 长势 ${esc(g.stageLabel || '—')}</div>
+    <div class="mini" title="${esc(s.home || '')}">${esc(shellHome(s.home || ''))}</div>`
+}
+
+async function refreshFoot() {
+  try { S.summary = await api('/api/overview'); renderFoot() } catch { /* 状态条失败不拖垮页面 */ }
+}
+
+function modal(html) {
+  closeModal()
+  const wrap = document.createElement('div')
+  wrap.className = 'modal'
+  wrap.id = 'pm-modal'
+  wrap.innerHTML = `<div class="modal-in"><button class="x" type="button" aria-label="关闭">×</button>${html}</div>`
+  wrap.onclick = (e) => { if (e.target === wrap) closeModal() }
+  wrap.querySelector('.x').onclick = closeModal
+  document.body.appendChild(wrap)
+  return wrap
+}
+function closeModal() { const m = $('#pm-modal'); if (m) m.remove() }
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal() })
+
+function recordHtml(r) {
+  const fields = [
+    ['id', r.id], ['时间', r.ts], ['类型', KIND_LABEL[r.kind] || r.kind], ['事实键', r.factKey || ''],
+    ['来源', r.evidence || ''], ['可信', r.confidence != null ? String(r.confidence) : ''],
+    ['重要', r.importance != null ? String(r.importance) : ''], ['长期', r.longTerm ? '是' : ''],
+    ['取代', r.supersedes || ''], ['替代', r.replacedBy || (r.replaced ? '已被取代' : '')],
+  ].filter(([, v]) => v !== '' && v != null)
+  return `
+    <div class="btnrow" style="margin-bottom:6px">${kindPill(r.kind)}${r.longTerm || r.pinned ? '<span class="pill warn">长期</span>' : ''}${r.replaced ? '<span class="pill bad">已被取代</span>' : ''}${r.__archived ? '<span class="pill idle">归档</span>' : ''}</div>
+    <h2>${esc(r.gist || '(无摘要)')}</h2>
+    ${r.detail ? `<div class="d-detail"><b style="color:var(--dim);font-weight:400">细节</b><br>${esc(r.detail)}</div>` : ''}
+    ${r.why ? `<div class="d-why"><b style="color:var(--dim);font-weight:400">为什么记</b><br>${esc(r.why)}</div>` : ''}
+    ${(r.tags || []).length ? `<div class="tags" style="margin:8px 0">${(r.tags || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+    <div class="kvline">${fields.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>
+    <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">原始 JSON</summary><div class="rawjson">${esc(JSON.stringify(r, null, 2))}</div></details>`
+}
+
+async function openRecord(id) {
+  const m = modal('<div class="loading">读这条记录…</div>')
+  try {
+    const r = await api('/api/memory/' + encodeURIComponent(id))
+    m.querySelector('.modal-in').innerHTML = `<button class="x" type="button" aria-label="关闭">×</button>${recordHtml(r.record)}`
+    m.querySelector('.x').onclick = closeModal
+  } catch (e) {
+    m.querySelector('.modal-in').innerHTML = `<button class="x" type="button" aria-label="关闭">×</button><div class="empty">没读到这条：${esc(e.message)}</div>`
+    m.querySelector('.x').onclick = closeModal
+  }
+}
+
+/* ── 总览 ── */
+async function viewOverview(main, token) {
+  main.innerHTML = '<div class="loading">正在把状态铺开…</div>'
+  let o, recent
+  try {
+    [o, recent] = await Promise.all([api('/api/overview'), api('/api/memory?limit=6')])
+  } catch (e) { main.innerHTML = `<div class="empty">读状态失败：${esc(e.message)}</div>`; return }
+  if (token !== S.viewToken) return
+  S.summary = o
+  renderFoot()
+  const mem = o.memory || {}
+  const p = o.persona || {}
+  const mood = o.mood || {}
+  const g = o.growth || {}
+  const h = o.health || {}
+  const ctx = o.context || {}
+  const caps = o.capabilities || {}
+  const records = recent.records || []
+  const issues = h.issues || []
+  main.innerHTML = `
+    <div class="page-head"><h1>总览</h1><p class="lead">人格、记忆、自进化，一眼看完；细节在左边导航里。</p></div>
+    <div class="grid overview-cards">
+      <div class="card"><div class="k">热记忆</div><div class="big">${mem.hot ?? 0}</div><div class="sub">归档 ${mem.archived ?? 0} · 已被取代 ${mem.superseded ?? 0}</div><div class="bar"><i style="width:${Math.min(100, (mem.hot || 0) / 5 * 100)}%"></i></div></div>
+      <div class="card"><div class="k">长期事实</div><div class="big">${mem.longTerm ?? 0}</div><div class="sub">事实键 ${mem.factKeys ?? 0} 个</div></div>
+      <div class="card"><div class="k">人格系统</div><div class="big ${p.enabled ? 'ok' : 'warn'}">${p.enabled ? '已启动' : '未启动'}</div><div class="sub">${p.enabled ? esc(fmtTime(p.startedAt)) : '按一下才注入人格卡'}</div></div>
+      <div class="card"><div class="k">心情</div><div class="big">${mood.value == null ? '—' : Math.round(Number(mood.value))}</div><div class="sub">${esc(mood.word || '还没记过')}</div></div>
+      <div class="card"><div class="k">长势</div><div class="big">${esc(g.stageLabel || '—')}</div><div class="sub">#${g.turns ?? 0} 轮 · 队列 ${g.pendingSignals ?? 0}</div></div>
+      <div class="card"><div class="k">体检</div><div class="big ${(h.score ?? 100) >= 90 ? 'ok' : 'warn'}">${h.score ?? '—'}<span style="font-size:12px;color:var(--dim);font-weight:400"> / 100</span></div><div class="sub">${issues.length ? issues.length + ' 项要留意' : '没有问题'}</div></div>
     </div>
-    <div class="grid2">
-      <div class="card"><div class="hint" style="margin-bottom:6px">记忆列表</div><div class="list" id="mlist"><div class="hint">加载…</div></div></div>
-      <div class="card"><div class="hint" style="margin-bottom:6px">详情</div><div id="mdetail"><div class="hint">点左边一条看详情。</div></div></div>
+    <div class="cols2">
+      <div class="panel">
+        <h3><b>最近记下的</b><span class="hint" style="font-weight:400">点一条看详情</span></h3>
+        ${records.length ? `<div class="results" id="ov-recent" style="grid-template-columns:1fr">${records.map((r) => `
+          <div class="mcard" data-id="${esc(r.id)}">
+            <div class="row"><span>${shortTime(r.ts)} · ${esc(KIND_LABEL[r.kind] || r.kind || '记下')}${r.replaced ? ' · 已被取代' : ''}</span><span>${esc(r.factKey || '')}</span></div>
+            <h3>${esc(r.gist || '')}</h3>
+            ${r.detail ? `<p>${esc(r.detail)}</p>` : ''}
+          </div>`).join('')}</div>` : '<div class="empty">记忆库还是空的。写第一条之后，这里会热闹起来。</div>'}
+      </div>
+      <div>
+        <div class="panel">
+          <h3><b>开局注入</b><span class="hint" style="font-weight:400">每轮会话最先看到的那段</span></h3>
+          <div class="kvline">
+            <span>前缀 hash</span><span>${esc(ctx.prefixHash || '—')} · ${ctx.prefixChars ?? 0} 字</span>
+            <span>记忆投影</span><span>${ctx.projectionChars ?? 0} 字${ctx.projectionTruncated ? '（已截断）' : ''} · 约 ${ctx.estTokens ?? 0} tokens</span>
+            <span>能力舱</span><span>开了 ${caps.on ?? 0} / ${caps.total ?? 0} 项</span>
+            <span>数据目录</span><span>${esc(shellHome(o.home || ''))}</span>
+          </div>
+          <div class="btnrow" style="margin-top:10px">
+            <button id="ov-persona" class="${p.enabled ? 'danger' : 'primary'}">${p.enabled ? '停用人格系统' : '启动人格系统'}</button>
+            <button class="ghost" id="ov-go-memory">去记忆</button>
+            <button class="ghost" id="ov-go-evo">自进化</button>
+          </div>
+          <div class="msg" id="ov-msg" style="margin-top:8px"></div>
+        </div>
+        <div class="panel">
+          <h3><b>状态</b></h3>
+          <div class="kvline">
+            <span>连续性</span><span>链${p.chain?.ok ? '完整' : '断了'} · ${p.chain?.rows ?? 0} 条</span>
+            <span>人格指纹</span><span>${esc(p.charter || '—')}${(p.missing || []).length ? ` <span class="pill warn">缺 ${esc((p.missing || []).join(','))}</span>` : ''}</span>
+            <span>每轮人格卡</span><span>${p.cardChars ?? 0} 字</span>
+          </div>
+        </div>
+      </div>
     </div>`
-  $('#mgo').onclick = loadMemory
-  $('#mq').onkeydown = (e) => { if (e.key === 'Enter') loadMemory() }
-  loadMemory()
+  for (const el of $$('#ov-recent .mcard')) el.onclick = () => openRecord(el.dataset.id)
+  $('#ov-go-memory').onclick = () => { location.hash = 'memory' }
+  $('#ov-go-evo').onclick = () => { location.hash = 'evo' }
+  $('#ov-persona').onclick = async () => {
+    const btn = $('#ov-persona'); btn.disabled = true
+    try {
+      const r = await post(p.enabled ? '/api/persona/stop' : '/api/persona/start', {})
+      $('#ov-msg').textContent = r.enabled ? '人格系统已启动' : '人格系统已停用'
+      await refreshFoot(); route()
+    } catch (e) { $('#ov-msg').innerHTML = `<span class="msg bad">没成：${esc(e.message)}</span>`; btn.disabled = false }
+  }
+}
+
+/* ── 记忆 ── */
+async function viewMemory(main, token) {
+  main.innerHTML = `
+    <div class="page-head"><h1>记忆</h1><p class="lead">只追加的记忆库：搜关键词、筛类型、看原文。点一条看细节。</p></div>
+    <div class="searchbar">
+      <input id="mq" type="text" placeholder="搜记忆（关键词 / 人 / 事）" autocomplete="off">
+      <select id="mk">
+        <option value="">全部类型</option>
+        ${Object.entries(KIND_LABEL).filter(([k]) => ['insight', 'note', 'question', 'correction', 'preference', 'world'].includes(k)).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}
+      </select>
+      <select id="mlim"><option value="30">30 条</option><option value="60" selected>60 条</option><option value="120">120 条</option></select>
+      <label class="hint" style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" id="mdeep">含归档</label>
+      <button id="mgo">搜索</button>
+    </div>
+    <div class="hint" id="mstat" style="margin-bottom:10px"></div>
+    <div class="results" id="mlist"><div class="loading">正在找…</div></div>`
+  const run = async () => {
+    if (token !== S.viewToken) return
+    const q = $('#mq').value.trim()
+    const kind = $('#mk').value
+    const limit = Number($('#mlim').value) || 60
+    const deep = $('#mdeep').checked
+    $('#mlist').innerHTML = '<div class="loading">正在找…</div>'
+    try {
+      const r = await api(`/api/memory?q=${encodeURIComponent(q)}&kind=${encodeURIComponent(kind)}&limit=${limit}${deep ? '&deep=1' : ''}`)
+      if (token !== S.viewToken) return
+      const recs = r.records || []
+      $('#mstat').textContent = `匹配 ${recs.length} 条 · 库内共 ${r.total ?? '—'} 条${r.archivedTotal ? ` · 归档 ${r.archivedTotal} 条` : ''}${r.supersededHidden ? ` · 已隐藏被取代 ${r.supersededHidden} 条` : ''}${r.mode ? ` · 模式 ${r.mode}` : ''}`
+      if (!recs.length) { $('#mlist').innerHTML = `<div class="empty">${q || kind ? '没搜到。换个词试试。' : '记忆库还是空的。'}</div>`; return }
+      $('#mlist').innerHTML = recs.map((x) => `
+        <div class="mcard" data-id="${esc(x.id)}">
+          <div class="row"><span>${shortTime(x.ts)} ${kindPill(x.kind)}${x.longTerm ? ' <span class="pill warn">长期</span>' : ''}${x.replaced ? ' <span class="pill bad">已被取代</span>' : ''}${x.__archived ? ' <span class="pill idle">归档</span>' : ''}</span>${x.factKey ? `<span>${esc(x.factKey)}</span>` : ''}</div>
+          <h3>${esc(x.gist || '')}</h3>
+          ${x.detail || x.why ? `<p>${esc(x.detail || x.why)}</p>` : ''}
+          ${(x.tags || []).length ? `<div class="tags">${(x.tags || []).slice(0, 8).map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+        </div>`).join('')
+      for (const el of $$('#mlist .mcard')) el.onclick = () => openRecord(el.dataset.id)
+    } catch (e) {
+      if (token !== S.viewToken) return
+      $('#mlist').innerHTML = `<div class="empty">搜索失败：${esc(e.message)}</div>`
+    }
+  }
+  $('#mgo').onclick = run
+  $('#mq').onkeydown = (e) => { if (e.key === 'Enter') run() }
+  $('#mk').onchange = run
+  $('#mdeep').onchange = run
+  $('#mlim').onchange = run
+  run()
 }
 
 /* ── 记忆投影 ── */
-async function loadProject() {
-  const r = await api('/api/projection')
-  $('#ppath').textContent = r.path || ''
-  $('#pbody').innerHTML = `<pre class="md">${esc(r.markdown || '（投影是空的）')}</pre>`
-}
-function projectTab() {
-  $('#tab-project').innerHTML = `
-    <div class="card">
-      <div class="row">
-        <button id="prebuild">重新生成投影</button>
-        <span class="hint" id="ppath"></span>
+async function viewProject(main, token) {
+  main.innerHTML = `
+    <div class="page-head"><h1>记忆投影</h1><p class="lead">开局注入的短快照（≤1200 字），每次写记忆 / 记心情 / 归档 / 人格开关后自动刷新。</p></div>
+    <div class="panel">
+      <div class="searchbar" style="margin-bottom:6px">
+        <input id="pcue" type="text" placeholder="按这句话的线索再挑几条相关旧记忆（可留空）" autocomplete="off">
+        <button id="pgen" class="primary">重新生成</button>
+        <button id="pload" class="ghost">只读现有</button>
       </div>
-      <div class="hint" style="margin-top:6px">每次写记忆 / 记心情 / 归档 / 人格开关都会自动刷新；这里看的是 memory/projection.md 快照。</div>
+      <div class="hint" id="ppath"></div>
     </div>
-    <div class="card" id="pbody"><div class="hint">加载…</div></div>`
-  $('#prebuild').onclick = async () => {
-    await api('/api/projection', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
-    loadProject()
+    <div class="paper"><pre class="md" id="pbody"><div class="loading">正在读投影…</div></pre></div>`
+  const show = (r) => {
+    if (token !== S.viewToken) return
+    $('#ppath').textContent = `${r.path || ''}${r.chars ? ` · ${r.chars} 字` : ''}${r.generatedAt ? ` · 生成于 ${fmtTime(r.generatedAt)}` : ''}`
+    $('#pbody').textContent = r.markdown || '（投影是空的）'
   }
-  loadProject()
+  const load = async () => {
+    try { show(await api('/api/projection')) } catch (e) { if (token === S.viewToken) $('#pbody').textContent = `读投影失败：${e.message}` }
+  }
+  $('#pgen').onclick = async () => {
+    const btn = $('#pgen'); btn.disabled = true
+    try { show(await post('/api/projection', { cue: $('#pcue').value.trim() })) } catch (e) { $('#ppath').textContent = `生成失败：${e.message}` } finally { btn.disabled = false }
+  }
+  $('#pload').onclick = load
+  $('#pcue').onkeydown = (e) => { if (e.key === 'Enter') $('#pgen').click() }
+  load()
 }
 
-/* ── 记忆星图 / 大脑 ── */
-let mapMode = 'brain'
-let mapView = null
-const MAP_COLORS = {
-  insight:'#7ce0b0', question:'#8fb8ff', correction:'#ff8a7a', preference:'#ffb37a',
-  world:'#c9a7ff', note:'#9fb0d8', longterm:'#ffd479', point:'#c9a7ff',
-  believe:'#7ce0b0', lean:'#9fd4ff', doubt:'#ffd479', reject:'#ff8a7a',
+/* ── 记忆星图 ── */
+const MAP_MODES = [
+  ['brain', '大脑'], ['memory', '记忆'], ['facts', '事实链'], ['world', '世界观'],
+]
+const MAP_HINTS = {
+  brain: '大脑：越重要的点越大越亮，越新的越靠外圈；亮环 = 当前会话激活过，细青环 = 最近两小时动过。滚轮缩放、拖动平移、点星点看详情。',
+  memory: '记忆：按第一个标签聚簇，共用 ≥2 个标签的记一条连线。滚轮缩放、拖动平移、点星点看详情。',
+  facts: '事实链：同一个 factKey（对象.方面）的版本串成一条链，改过口的旧版本用红线标。',
+  world: '世界观：写下的判断按主题聚簇，书的知识点每本一簇。',
 }
-const SYNAPSE_COLORS = { supersede:'#ff8a7a', fact:'#ffd479', tag:'#7aa4ff', similar:'#7ce0b0' }
+const MAP_LEGEND = `
+  <div class="legend">
+    <span><i style="background:#ffc65c"></i>长期事实</span>
+    <span><i style="background:#57d9d0"></i>洞察</span>
+    <span><i style="background:#8aa8e8"></i>记事</span>
+    <span><i style="background:#c79bff"></i>问题 / 书摘</span>
+    <span><i style="background:#ffc65c"></i>喜好</span>
+    <span><i style="background:#ff7b7b"></i>纠正 / 取代</span>
+    <span><i style="background:#7ed88a"></i>世界</span>
+    <span><i style="background:#55657c"></i>旧说法</span>
+  </div>`
 
-function nodeColor(n) {
-  if (n.replaced) return '#5a6480'
-  if (n.longTerm) return '#ffd479'
-  return n.color || MAP_COLORS[n.kind] || '#9fb0d8'
-}
-
-/* 非大脑模式：把簇排在圆周上，簇内用黄金角螺旋铺星点（确定性，不随刷新乱跳） */
-function layoutClusters(d) {
-  const W = 1100, H = 620, cx = W/2, cy = H/2
-  const clusters = d.clusters || []
-  const R = Math.min(W, H) * 0.34
-  const regions = []
-  const nodes = []
-  clusters.forEach((c, i) => {
-    const ang = clusters.length > 1 ? (i / clusters.length) * Math.PI * 2 : 0
-    const gx = clusters.length > 1 ? cx + Math.cos(ang) * R : cx
-    const gy = clusters.length > 1 ? cy + Math.sin(ang) * R : cy
-    const n = c.nodes.length
-    const rr = Math.max(22, Math.min(R * 0.78, 26 + Math.sqrt(n) * 13))
-    regions.push({ id: c.id, label: c.label, center: { x: gx, y: gy }, rx: rr, ry: rr, count: n })
-    c.nodes.forEach((node, j) => {
-      const a2 = j * 2.399963229728653 + (j % 2) * 0.35
-      const rad = Math.sqrt((j + 0.5) / Math.max(1, n)) * rr
-      nodes.push({
-        ...node,
-        x: Math.round((gx + Math.cos(a2) * rad) * 10) / 10,
-        y: Math.round((gy + Math.sin(a2) * rad) * 10) / 10,
-        r: Math.round((3 + (node.imp || 0.5) * 5) * 10) / 10,
-      })
-    })
-  })
-  return { bounds: { w: W, h: H }, regions, nodes, synapses: d.edges || [] }
+function showMapDetail(html) {
+  const el = $('#mapdetail')
+  if (el) el.innerHTML = html
 }
 
-function mapSvg(d, mode) {
-  const W = 1200, H = 900
-  let regions = [], nodes = [], synapses = [], bounds = { w: W, h: H }
+async function showMapNode(id) {
+  const n = (S.mapNodes || []).find((x) => x.id === id)
+  if (!n) { showMapDetail('<div class="k">节点</div><div class="hint">没找到这个节点。</div>'); return }
+  const mode = S.mapMode
+  const tag = mode === 'brain' ? '事实链' : mode === 'world' ? '世界观' : mode === 'facts' ? '事实链' : '记忆'
+  const kind = KIND_LABEL[n.kind] || n.kind || ''
+  const head = `<div class="k">${tag}${n.lobe ? ' · ' + esc(n.lobe) : ''}</div>
+    <h3>${esc(n.gist || n.label || n.id)}</h3>
+    <div class="btnrow" style="margin-bottom:6px">${kind ? `<span class="pill">${esc(kind)}</span>` : ''}${n.longTerm ? '<span class="pill warn">长期</span>' : ''}${n.replaced ? '<span class="pill bad">已被取代</span>' : ''}${n.single ? '<span class="pill idle">单条</span>' : ''}${n.factKey ? `<span class="pill">${esc(n.factKey)}</span>` : ''}</div>`
   if (mode === 'brain') {
-    const scale = Math.min(W / 2.6, H / 2.5)
-    nodes = (d.nodes || []).map((n) => ({
-      ...n,
-      x: Math.round((W / 2 + (n.bx || 0) * scale) * 10) / 10,
-      y: Math.round((H / 2 + (n.by || 0) * scale) * 10) / 10,
-      r: Math.round((3 + (n.imp || 0.5) * 5 + (n.fresh >= 0.5 ? 1.5 : 0)) * 10) / 10,
-    }))
-    const lobes = d.lobes || []
-    regions = lobes.map((l) => ({
-      id: l.id, label: l.id, count: (d.nodes || []).filter((n) => n.lobe === l.id).length,
-      center: { x: W / 2 + l.x * scale, y: H / 2 + l.y * scale }, rx: l.r * scale, ry: l.r * scale,
-    })).filter((r) => r.count > 0)
-    const pos = new Map(nodes.map((n) => [n.id, n]))
-    synapses = (d.edges || []).filter((e) => e.from !== e.to).map((e) => ({ from: e.from, to: e.to, weight: 0.6, type: e.kind === 'cross' ? 'supersede' : 'fact' }))
-    bounds = { w: W, h: H }
-  } else {
-    const layout = layoutClusters(d)
-    regions = layout.regions; nodes = layout.nodes
-    synapses = (layout.synapses || []).map((e) => ({ from: e.from, to: e.to, weight: e.weight || 0.4, type: e.type || 'tag' }))
-    bounds = layout.bounds
+    const versions = Array.isArray(n.versions) ? n.versions : []
+    const act = n.act || {}
+    const actLine = (Number(act.door) || 0) + (Number(act.wake) || 0) > 0
+      ? `<span class="pill ok">当前会话激活 ${(Number(act.door) || 0) + (Number(act.wake) || 0)} 次</span>`
+      : (Number(act.warm) || 0) > 0 ? `<span class="pill">最近两小时动过 ${Number(act.warm) || 0} 次</span>` : ''
+    showMapDetail(`${head}${actLine ? `<div class="btnrow">${actLine}</div>` : ''}
+      ${n.detail ? `<div class="d-detail">${esc(n.detail)}</div>` : ''}
+      ${n.gist && n.gist !== n.label ? `<div class="hint" style="margin-top:6px">键：<code>${esc(n.id)}</code></div>` : ''}
+      ${versions.length ? `<div class="vlist">${versions.map((v) => `<div class="vitem"><div class="row"><span>${fmtTime(v.ts)}</span><span>${v.superseded ? '<span class="pill bad">已被取代</span>' : '<span class="pill ok">现行</span>'}</span></div><p>${esc(v.gist || '')}</p></div>`).join('')}</div>` : ''}`)
+    return
   }
-  const pos = new Map(nodes.map((n) => [n.id, n]))
-  let svg = `<svg id="mapsvg" viewBox="0 0 ${bounds.w} ${bounds.h}" width="100%" style="background:radial-gradient(ellipse at 50% 45%, #101a35 0%, #070b16 75%);border-radius:10px;touch-action:none">`
-  for (const r of regions) {
-    if (mode === 'brain') {
-      svg += `<ellipse cx="${r.center.x.toFixed(1)}" cy="${r.center.y.toFixed(1)}" rx="${r.rx.toFixed(1)}" ry="${r.ry.toFixed(1)}" fill="#7aa4ff" fill-opacity=".035" stroke="#243055" stroke-dasharray="2 5"/>`
-      if (r.count) svg += `<text x="${r.center.x.toFixed(1)}" y="${(r.center.y - r.ry - 5).toFixed(1)}" text-anchor="middle">${esc(r.label)} (${r.count})</text>`
-    } else {
-      svg += `<ellipse cx="${r.center.x}" cy="${r.center.y}" rx="${r.rx}" ry="${r.ry}" fill="#7aa4ff" fill-opacity=".04" stroke="#243055" stroke-dasharray="3 5"/>`
-      svg += `<text x="${r.center.x}" y="${(r.center.y - r.ry - 6).toFixed(1)}" text-anchor="middle">${esc(r.label)} (${r.count})</text>`
+  if (mode === 'world') {
+    showMapDetail(`${head}
+      ${n.detail ? `<div class="d-detail">${esc(n.detail)}</div>` : ''}
+      ${n.quote ? `<div class="d-why">${esc(n.quote)}</div>` : ''}
+      ${n.chapter ? `<div class="hint">章节：${esc(n.chapter)}</div>` : ''}
+      <div class="hint" style="margin-top:6px">这条不在记忆库（世界观 / 书里的节点）。</div>`)
+    return
+  }
+  // memory / facts：节点就是记忆记录 id，去取完整记录
+  showMapDetail(`${head}${n.detail ? `<div class="d-detail">${esc(n.detail)}</div>` : ''}<div class="hint" id="mapfull">查完整记录…</div>`)
+  try {
+    const r = await api('/api/memory/' + encodeURIComponent(id))
+    if (r?.record) {
+      const rec = r.record
+      showMapDetail(`${head}
+        ${rec.detail ? `<div class="d-detail"><b style="color:var(--dim);font-weight:400">细节</b><br>${esc(rec.detail)}</div>` : ''}
+        ${rec.why ? `<div class="d-why"><b style="color:var(--dim);font-weight:400">为什么记</b><br>${esc(rec.why)}</div>` : ''}
+        ${(rec.tags || []).length ? `<div class="tags">${(rec.tags || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+        <div class="d-meta">${esc(rec.id)} · ${esc(fmtTime(rec.ts))}</div>`)
     }
-  }
-  for (const sx of synapses) {
-    const a = pos.get(sx.from), b = pos.get(sx.to)
-    if (!a || !b) continue
-    const col = SYNAPSE_COLORS[sx.type] || '#6b7da8'
-    const w = Number(sx.weight) || 0.4
-    svg += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${col}" stroke-opacity="${(0.08 + w * 0.28).toFixed(2)}" stroke-width="${(0.6 + w * 1.5).toFixed(2)}"/>`
-  }
-  for (const n of nodes) {
-    const col = nodeColor(n)
-    const lit = mode === 'brain' && n.act && ((n.act.door || 0) + (n.act.wake || 0) > 0)
-    svg += `<g class="node" data-id="${esc(n.id)}">`
-      + `<circle cx="${n.x}" cy="${n.y}" r="${(n.r * (lit ? 3.4 : 2.3)).toFixed(1)}" fill="${col}" fill-opacity="${lit ? 0.3 : 0.12}"/>`
-      + `<circle class="core" cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${col}" fill-opacity=".9" stroke="${lit ? '#fff' : 'transparent'}" stroke-width="${lit ? 1.5 : 0}"/>`
-      + `<title>${esc(n.label || n.gist || n.id)}${lit ? ' · 当前激活' : ''}</title></g>`
-  }
-  svg += '</svg>'
-  return { svg, stats: { nodes: nodes.length, regions: regions.length, synapses: synapses.length, active: nodes.filter((n) => n.act && ((n.act.door || 0) + (n.act.wake || 0) > 0)).length } }
+  } catch { const el = $('#mapfull'); if (el) el.textContent = '没取到完整记录（节点信息在上面）。' }
 }
 
 function bindMapSvg() {
   const svg = $('#mapsvg')
   if (!svg) return
-  const B = svg.viewBox.baseVal
-  mapView = { x: 0, y: 0, w: B.width, h: B.height }
-  const apply = () => svg.setAttribute('viewBox', `${mapView.x} ${mapView.y} ${mapView.w} ${mapView.h}`)
+  const W = 1200, H = 900
+  S.mapView = { x: 0, y: 0, w: W, h: H }
+  const apply = () => {
+    const v = S.mapView
+    svg.setAttribute('viewBox', `${v.x.toFixed(2)} ${v.y.toFixed(2)} ${v.w.toFixed(2)} ${v.h.toFixed(2)}`)
+  }
   svg.addEventListener('wheel', (e) => {
     e.preventDefault()
+    const v = S.mapView
     const k = e.deltaY > 0 ? 1.12 : 1 / 1.12
     const rect = svg.getBoundingClientRect()
-    const mx = mapView.x + ((e.clientX - rect.left) / rect.width) * mapView.w
-    const my = mapView.y + ((e.clientY - rect.top) / rect.height) * mapView.h
-    const nw = Math.min(4000, Math.max(120, mapView.w * k))
-    const nh = nw * (B.height / B.width)
-    mapView = { x: mx - (mx - mapView.x) * (nw / mapView.w), y: my - (my - mapView.y) * (nh / mapView.h), w: nw, h: nh }
+    if (!rect.width || !rect.height) return
+    const mx = v.x + ((e.clientX - rect.left) / rect.width) * v.w
+    const my = v.y + ((e.clientY - rect.top) / rect.height) * v.h
+    const nw = Math.min(4200, Math.max(120, v.w * k))
+    const nh = nw * (H / W)
+    S.mapView = { x: mx - (mx - v.x) * (nw / v.w), y: my - (my - v.y) * (nh / v.h), w: nw, h: nh }
     apply()
   }, { passive: false })
   let drag = null
+  let moved = 0
+  let downNode = null
   svg.addEventListener('pointerdown', (e) => {
-    drag = { x: e.clientX, y: e.clientY, vx: mapView.x, vy: mapView.y, moved: 0 }
-    try { svg.setPointerCapture(e.pointerId) } catch {}
+    if (e.button !== undefined && e.button !== 0) return
+    drag = { x: e.clientX, y: e.clientY, vx: S.mapView.x, vy: S.mapView.y }
+    moved = 0
+    /* 先记下按到的节点：setPointerCapture 之后 click 的 target 会变成 svg 本身，
+       所以点节点不靠 click 事件，改在 pointerup 里用按下时记下的节点。 */
+    try { downNode = e.target?.closest?.('.node') || null } catch { downNode = null }
+    try { svg.setPointerCapture(e.pointerId) } catch { /* ignore */ }
   })
   svg.addEventListener('pointermove', (e) => {
     if (!drag) return
     const rect = svg.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y
-    drag.moved = Math.max(drag.moved, Math.abs(dx) + Math.abs(dy))
-    mapView.x = drag.vx - (dx / rect.width) * mapView.w
-    mapView.y = drag.vy - (dy / rect.height) * mapView.h
+    moved = Math.max(moved, Math.abs(dx) + Math.abs(dy))
+    const v = S.mapView
+    S.mapView = { x: drag.vx - (dx / rect.width) * v.w, y: drag.vy - (dy / rect.height) * v.h, w: v.w, h: v.h }
     apply()
   })
-  svg.addEventListener('pointerup', () => { setTimeout(() => { drag = null }, 0) })
-  svg.addEventListener('click', (e) => {
-    if (drag && drag.moved > 4) return
-    const g = e.target.closest('.node')
-    if (!g) return
-    showMapNode(g.dataset.id)
+  svg.addEventListener('pointerup', () => {
+    const node = downNode
+    const wasDrag = moved > 4
+    drag = null
+    downNode = null
+    moved = 0
+    if (!wasDrag && node && node.dataset?.id) showMapNode(node.dataset.id)
   })
+  svg.addEventListener('pointercancel', () => { drag = null; downNode = null; moved = 0 })
 }
 
-async function showMapNode(id) {
-  const n = (mapNodes || []).find((x) => x.id === id)
-  const head = n ? { id: n.id, label: n.label || n.gist, kind: n.kind, lobe: n.lobe, ts: n.ts, gist: n.gist, detail: n.detail, versions: n.versions, act: n.act } : { id }
-  $('#mapdetail').innerHTML = `<pre class="detail">${esc(JSON.stringify(head, null, 2))}</pre><div class="hint" id="mapfull">查完整记录…</div>`
-  try {
-    const r = await api('/api/memory/' + encodeURIComponent(id))
-    if (r.ok) $('#mapdetail').innerHTML = `<pre class="detail">${esc(JSON.stringify(r.record, null, 2))}</pre>`
-    else $('#mapfull').textContent = '这不是记忆库里的一条（是世界观 / 书里的节点）。'
-  } catch { if ($('#mapfull')) $('#mapfull').textContent = '' }
-}
-
-let mapNodes = []
-async function loadMap() {
-  const d = await api(`/api/starmap?mode=${mapMode}`)
-  const { svg, stats } = mapSvg(d, mapMode)
-  $('#mapbox').innerHTML = svg
-  mapNodes = (mapMode === 'brain' ? (d.nodes || []).map((n) => ({ ...n, label: n.gist || n.label, kind: n.kind })) : (d.clusters || []).flatMap((c) => c.nodes)) || []
+async function loadMap(main) {
+  const token = ++S.mapToken
+  const mode = S.mapMode
+  const box = $('#mapbox')
+  if (!box) return
+  if (!S.mapData || S.mapData.mode !== mode) {
+    box.innerHTML = '<div class="loading" style="padding:24px">正在画星图…</div>'
+    try {
+      const d = await api(`/api/starmap?mode=${encodeURIComponent(mode)}`)
+      if (token !== S.mapToken || mode !== S.mapMode) return
+      S.mapData = d
+    } catch (e) {
+      if (token !== S.mapToken) return
+      box.innerHTML = `<div class="empty" style="padding:24px">星图没读出来：${esc(e.message)}</div>`
+      return
+    }
+  }
+  const d = S.mapData
+  const { svg, stats, empty } = renderStarMap(d, mode)
+  box.innerHTML = svg
+  S.mapNodes = mode === 'brain'
+    ? (d.nodes || []).map((n) => ({ ...n, label: n.gist || n.label, kind: n.kind }))
+    : (d.clusters || []).flatMap((c) => (c.nodes || []).map((n) => ({ ...n, cluster: c.label })))
+  const modeName = (MAP_MODES.find(([m]) => m === mode) || [mode, mode])[1]
+  $('#mapstat').textContent = `${modeName} · ${stats.nodes} 个节点 · ${stats.regions} 个区 · ${stats.synapses} 条连线${stats.active ? ` · 激活 ${stats.active} 个` : ''}`
+  const hintEl = $('#maphint')
+  if (hintEl) hintEl.textContent = MAP_HINTS[mode] || ''
+  const svgEl = $('#mapsvg')
+  if (svgEl) svgEl.addEventListener('dblclick', () => { S.mapView = { x: 0, y: 0, w: 1200, h: 900 }; svgEl.setAttribute('viewBox', '0 0 1200 900') })
   bindMapSvg()
-  $('#mapstat').textContent = `模式 ${mapMode} · ${stats.regions} 个区 · ${stats.nodes} 个节点 · ${stats.synapses} 条突触${stats.active ? ` · 激活 ${stats.active} 个` : ''}`
-  $('#mapdetail').innerHTML = '<div class="hint">点星点看那一条；滚轮缩放，拖动平移。</div>'
+  showMapDetail(`<div class="k">${esc(modeName)}</div><div class="hint">${empty ? '这张图现在还没有数据。' : '点图上的星点看这一条；滚轮缩放，拖动平移，双击复位。'}</div>`)
 }
 
-function mapTab() {
-  $('#tab-map').innerHTML = `
-    <div class="card">
-      <div class="row">
-        <button data-mode="brain" class="${mapMode==='brain'?'on':''}">大脑（神经元布局）</button>
-        <button data-mode="memory" class="${mapMode==='memory'?'on':''}">记忆</button>
-        <button data-mode="facts" class="${mapMode==='facts'?'on':''}">事实链</button>
-        <button data-mode="world" class="${mapMode==='world'?'on':''}">世界观</button>
-        <button id="mapreset">重置视角</button>
-        <span class="hint" id="mapstat"></span>
+async function viewMap(main, token) {
+  S.mapData = null
+  main.innerHTML = `
+    <div class="page-head"><h1>记忆星图</h1><p class="lead">同一份记忆的四种看法：大脑（神经元布局）/ 记忆簇 / 事实链 / 世界观。</p></div>
+    <div class="brain-bar">
+      <div class="brain-seg">${MAP_MODES.map(([m, name]) => `<button data-mode="${m}" class="${S.mapMode === m ? 'on' : ''}">${name}</button>`).join('')}</div>
+      <button id="mapreset" class="ghost">重置视角</button>
+      <span class="stat" id="mapstat"></span>
+    </div>
+    ${MAP_LEGEND}
+    <div class="hint" id="maphint" style="margin-bottom:10px"></div>
+    <div class="map-layout">
+      <div class="brain-wrap"><div id="mapbox" style="height:100%"><div class="loading" style="padding:24px">正在画星图…</div></div><div class="hint">滚轮缩放 · 拖动平移 · 双击复位</div></div>
+      <div class="map-detail" id="mapdetail"><div class="k">详情</div><div class="hint">点一下图上的星点。</div></div>
+    </div>`
+  for (const b of $$('.brain-seg [data-mode]')) {
+    b.onclick = () => {
+      if (S.mapMode === b.dataset.mode) return
+      S.mapMode = b.dataset.mode
+      S.mapData = null
+      for (const x of $$('.brain-seg [data-mode]')) x.classList.toggle('on', x === b)
+      loadMap(main)
+    }
+  }
+  $('#mapreset').onclick = () => {
+    S.mapView = { x: 0, y: 0, w: 1200, h: 900 }
+    const svgEl = $('#mapsvg')
+    if (svgEl) svgEl.setAttribute('viewBox', '0 0 1200 900')
+  }
+  loadMap(main)
+}
+
+/* ── 自进化 ── */
+const DIAL_LABELS = { verbosity: '话量', humor: '幽默', emotionRate: '情绪外化', initiative: '主动' }
+
+async function viewEvo(main, token) {
+  main.innerHTML = '<div class="loading">正在读长势、能力舱和体检…</div>'
+  let g, capRes, h, emb, staged, o
+  try {
+    [g, capRes, h, emb, staged, o] = await Promise.all([
+      api('/api/growth'), api('/api/capabilities'), api('/api/health'),
+      api('/api/embedding/status').catch((e) => ({ ok: false, error: e.message })),
+      api('/api/staged').catch(() => ({ staged: [] })),
+      api('/api/overview').catch(() => null),
+    ])
+  } catch (e) { main.innerHTML = `<div class="empty">读自进化状态失败：${esc(e.message)}</div>`; return }
+  if (token !== S.viewToken) return
+  if (o) { S.summary = o; renderFoot() }
+  const shown = g.shown || g.dials || {}
+  const caps = capRes.capabilities || []
+  const issues = h.issues || []
+  const stagedList = staged.staged || []
+  const sem = emb && emb.ok !== false ? emb : null
+
+  const dialRows = Object.keys(DIAL_LABELS).map((k) => {
+    const v = Number(shown[k] ?? 0)
+    return `<div class="dial-row"><span>${DIAL_LABELS[k]}</span><div class="bar"><i style="width:${Math.max(0, Math.min(100, v * 100))}%"></i></div><b>${v.toFixed(2)}</b></div>`
+  }).join('')
+
+  const embeddingHtml = (() => {
+    if (!sem) return `<div class="hint">读不到 embedding 状态：${esc(emb?.error || '未知原因')}</div>`
+    const ec = sem.config || {}
+    const ol = sem.ollama || {}
+    const idx = sem.index || {}
+    const ollamaPill = ol.reachable ? '<span class="pill ok">已连通</span>' : '<span class="pill bad">没连上</span>'
+    const modelPill = ol.reachable
+      ? (ol.modelReady ? '<span class="pill ok">模型已拉取</span>' : '<span class="pill warn">模型还没拉</span>')
+      : '<span class="pill idle">未检测</span>'
+    const idxLine = idx.exists
+      ? `${idx.count} 条 · ${idx.dim} 维 · 模型 ${esc(idx.model || '—')} · 更新于 ${esc(fmtTime(idx.updatedAt))}<br>最新 ${idx.fresh ?? 0} / 过时 ${idx.stale ?? 0} / 缺 ${idx.missing ?? 0}（共 ${sem.records ?? 0} 条记忆）`
+      : '还没建（先跑第 4 步的命令，建完刷新）'
+    return `
+      <div class="kv">
+        <div><span>Ollama</span><b style="font-size:13px;line-height:1.9">${ollamaPill} <span style="font-size:11px;color:var(--dim);font-weight:400">${esc(ec.url || '')}</span></b>${!ol.reachable && ol.error ? `<div class="hint">${esc(ol.error)}</div>` : ''}</div>
+        <div><span>embedding 模型</span><b style="font-size:13px;line-height:1.9">${modelPill} <span style="font-size:11px;color:var(--dim);font-weight:400">${esc(ec.model || '')}</span></b></div>
+        <div><span>语义召回开关</span><b style="font-size:13px;line-height:1.9">${sem.capabilityOn ? '<span class="pill ok">已开</span>' : '<span class="pill idle">关着</span>'} <span style="font-size:11px;color:var(--dim);font-weight:400">默认只用 BM25</span></b></div>
       </div>
-      <div class="legend" style="margin-top:8px">
-        <span><i style="background:#ffd479"></i>长期事实</span>
-        <span><i style="background:#7ce0b0"></i>洞察</span>
-        <span><i style="background:#9fb0d8"></i>记事</span>
-        <span><i style="background:#8fb8ff"></i>问题</span>
-        <span><i style="background:#ffb37a"></i>喜好</span>
-        <span><i style="background:#ff8a7a"></i>纠正 / 取代</span>
-        <span><i style="background:#c9a7ff"></i>世界</span>
-        <span><i style="background:#5a6480"></i>旧说法</span>
+      <div class="kvline" style="margin-top:8px"><span>向量索引</span><span>${idxLine}</span></div>
+      <ol class="steps">
+        <li>装并启动 <b>Ollama</b>（本机推理，不花 API 钱）：<a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>。默认地址 <code>${esc(ec.url || 'http://127.0.0.1:11434')}</code>。</li>
+        <li>拉 embedding 模型：<code>ollama pull ${esc(ec.model || 'qwen3-embedding:0.6b')}</code>（约 640MB；换别的模型也行，记得在下面改模型名并重建索引）。</li>
+        <li>地址 / 模型不是默认的话改下面这里，保存到数据目录的 config.json 的 <code>embedding</code> 段。</li>
+        <li>建向量索引（在插件目录跑）：<code>node scripts/semantic-index.mjs</code>（首次全量，之后增量；<code>--check</code> 只看状态，<code>--full</code> 全重算）。大库首次可能要十几分钟。</li>
+        <li>打开下面能力舱的 <b>语义召回（本地向量）</b> 开关（等价于 config.json：<code>capabilities.semantic-recall.enabled=true</code>）。之后召回按 BM25 0.6 + 语义 0.4 混分；拿不到向量就静默退回纯 BM25。</li>
+      </ol>
+      <div class="embed-form">
+        <input id="emb-url" type="text" placeholder="Ollama 地址（默认 http://127.0.0.1:11434）" value="${esc(ec.url || '')}">
+        <input id="emb-model" type="text" placeholder="模型（默认 qwen3-embedding:0.6b）" value="${esc(ec.model || '')}">
+        <input id="emb-timeout" type="number" min="500" max="60000" step="500" title="超时毫秒" value="${esc(ec.timeoutMs ?? 8000)}">
+        <button id="emb-save">保存配置</button>
+        <button id="emb-recheck" class="ghost">重新检测</button>
+        <span class="msg" id="emb-msg"></span>
+      </div>`
+  })()
+
+  main.innerHTML = `
+    <div class="page-head"><h1>自进化</h1><p class="lead">长势旋钮在硬边界里慢慢漂移；能力舱按开关调用；体检只看不改。</p></div>
+    <div class="cols2">
+      <div class="panel">
+        <h3><span class="stage-pill">${esc(g.stageLabel || g.stage || '—')}</span><span class="hint" style="font-weight:400">长势 #${g.turns ?? 0} 轮 · 干净 ${g.cleanTurns ?? 0} 轮 · 每 10 轮结算</span></h3>
+        ${dialRows}
+        <div class="hint" style="margin-top:8px">${esc(g.line || '')}${g.lastSettle?.moved?.length ? ' · 刚调过：' + esc(g.lastSettle.moved.join('；')) : ''}${g.pendingSignals ? ` · 队列里自评信号 ${g.pendingSignals} 条（下次自动长势带走）` : ''}</div>
+      </div>
+      <div class="panel">
+        <h3><b>注入与体检</b></h3>
+        <div class="kvline">
+          <span>注入前缀 hash</span><span>${esc(o?.context?.prefixHash || '—')} · ${o?.context?.prefixChars ?? 0} 字</span>
+          <span>投影注入</span><span>${o?.context?.projectionChars ?? 0} 字${o?.context?.projectionTruncated ? '（已截断）' : ''} · 约 ${o?.context?.estTokens ?? 0} tokens</span>
+          <span>体检分</span><span><b style="color:${(h.score ?? 100) >= 90 ? 'var(--cyan)' : 'var(--gold)'}">${h.score ?? '—'}</b> / 100 ${issues.map((x) => `<span class="pill warn">${esc(x.id)} ${x.count}</span>`).join(' ') || '<span class="hint">没有要留意的</span>'}</span>
+        </div>
       </div>
     </div>
-    <div class="card" id="mapbox"><div class="hint">加载…</div></div>
-    <div class="card" id="mapdetail"><div class="hint">点星点看那条记忆。</div></div>`
-  $$('#tab-map button[data-mode]').forEach((b) => b.onclick = () => {
-    mapMode = b.dataset.mode
-    $$('#tab-map button[data-mode]').forEach((x) => x.classList.toggle('on', x === b))
-    loadMap()
-  })
-  $('#mapreset').onclick = () => {
-    const svg = $('#mapsvg')
-    if (!svg) return
-    svg.setAttribute('viewBox', `0 0 ${svg.viewBox.baseVal.width} ${svg.viewBox.baseVal.height}`)
-    loadMap()
-  }
-  loadMap()
-}
 
-/* ── 自进化（长势 / 能力舱 / 体检）── */
-async function loadEvo() {
-  const [g, c, h, o] = await Promise.all([
-    api('/api/growth'), api('/api/capabilities'), api('/api/health'), api('/api/overview'),
-  ])
-  const shown = g.shown || {}
-  const dialRow = ['verbosity','humor','emotionRate','initiative'].map((k) =>
-    `<span class="pill">${esc(k)} ${Number(shown[k] ?? 0).toFixed(2)}</span>`).join(' ')
-  $('#evogrowth').innerHTML = `
-    <div class="row" style="margin-bottom:6px"><b>长势 · ${esc(g.stageLabel || g.stage || '—')}</b><span class="hint">#${g.turns || 0} 轮 · 每 10 轮结算</span></div>
-    <div class="row">${dialRow}</div>
-    <div class="hint" style="margin-top:6px">${esc(g.line || '')}${g.lastSettle?.moved?.length ? ' · 刚调过：' + esc(g.lastSettle.moved.join('；')) : ''}${g.pendingSignals ? ` · 队列里自评 ${g.pendingSignals} 条（下次自动长势带走）` : ''}</div>`
-  const ctx = o.context || {}
-  $('#evoctx').innerHTML = `
-    <div class="kv">
-      <span>注入前缀 hash</span><span>${esc(ctx.prefixHash || '—')} · ${ctx.prefixChars ?? 0} 字</span>
-      <span>投影注入</span><span>${ctx.projectionChars ?? 0} 字${ctx.projectionTruncated ? '（已截断）' : ''} · 约 ${ctx.estTokens ?? 0} tokens</span>
-      <span>体检分</span><span>${h.score ?? '—'} / 100 ${(h.issues || []).map((x) => `<span class="pill">${esc(x.id)} ${x.count}</span>`).join(' ')}</span>
+    <div class="panel">
+      <h3><b>能力舱</b><span class="hint" style="font-weight:400">关着的能力 = 调用时跳过那一路；改完立刻生效</span></h3>
+      <div id="evocaps">${caps.map((x) => `
+        <div class="cap-row">
+          <div class="cap-main">
+            <div class="t"><b>${esc(x.name || x.id)}</b><code>${esc(x.id)}</code><span class="pill ${x.status === 'active' ? 'ok' : x.status === 'rejected' ? 'bad' : 'idle'}">${esc(x.status || '')}</span>${x.lastUsed ? `<span class="hint" style="font-size:10.5px">最近 ${esc(fmtTime(x.lastUsed))} · ${x.useCount || 0} 次</span>` : ''}</div>
+            <div class="d">${esc(x.desc || '')}</div>
+            ${x.how ? `<div class="h">用法：${esc(x.how).replace(/`([^`]+)`/g, '<code>$1</code>')}</div>` : ''}
+            <div class="h">成本：${x.cost?.model ? '调模型' : '不调模型'}${x.cost?.ms ? ` · ${esc(x.cost.ms)}` : ''}</div>
+          </div>
+          <input class="switch" type="checkbox" data-cap="${esc(x.id)}" ${x.enabled ? 'checked' : ''} ${x.status === 'rejected' ? 'disabled' : ''} title="开 / 关">
+        </div>`).join('')}</div>
+    </div>
+
+    <div class="panel guide" id="embed-guide">
+      <h3><b>embedding 模型（语义召回 · 可选）</b><span class="pill violet">需要时再配</span></h3>
+      <div class="hint">默认的 BM25 字面召回<b style="color:var(--txt)">不需要</b>任何 embedding 模型，装好插件就能用。只有打开能力舱的 <b style="color:var(--txt)">语义召回（本地向量）</b>时，才需要本地 Ollama + embedding 模型（默认 <code>qwen3-embedding:0.6b</code>，本机跑，不调外部 API）。</div>
+      <div style="margin-top:10px">${embeddingHtml}</div>
+    </div>
+
+    <div class="panel">
+      <h3><b>待批层</b><span class="hint" style="font-weight:400">eye_remember commit=false 落的待批记录</span></h3>
+      ${stagedList.length ? `<div id="stagedlist">${stagedList.map((s) => `
+        <div class="staged-item" data-id="${esc(s.id)}">
+          <div><b>${esc(s.gist || s.record?.gist || '(无摘要)')}</b><div class="hint">${esc(fmtTime(s.stagedAt || s.at || s.ts))} · ${esc(s.status || '')}</div></div>
+          <div class="btnrow"><button data-act="approve" data-id="${esc(s.id)}">批准</button><button class="danger" data-act="reject" data-id="${esc(s.id)}">拒绝</button></div>
+        </div>`).join('')}</div>` : '<div class="hint">没有待批记录。</div>'}
     </div>`
-  $('#evocaps').innerHTML = (c.capabilities || []).map((x) => `
-    <div class="item" data-id="${esc(x.id)}">
-      <div class="g">${x.enabled ? '🟢' : '⚪'} <b>${esc(x.id)}</b> · ${esc(x.name)} <span class="pill">${esc(x.status)}</span></div>
-      <div class="m">${esc(x.desc)}</div>
-      <div class="m">成本：${x.cost?.model ? '调模型' : '不调模型'} · ${esc(x.cost?.ms || '')} · 最近使用：${esc(x.lastUsed || '—')}（${x.useCount || 0} 次）</div>
-    </div>`).join('')
-  $$('#evocaps .item').forEach((el) => el.onclick = async () => {
-    const cap = (c.capabilities || []).find((x) => x.id === el.dataset.id)
-    if (!cap || cap.status === 'rejected') return
-    const r = await api('/api/capabilities', { method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify({ id: cap.id, enabled: !cap.enabled }) })
-    if (r.ok) loadEvo(); else alert(r.error || '失败')
-  })
-}
-function evoTab() {
-  $('#tab-evo').innerHTML = `
-    <div class="card" id="evogrowth"><div class="hint">加载…</div></div>
-    <div class="card" id="evoctx"><div class="hint">加载…</div></div>
-    <div class="card"><div class="hint" style="margin-bottom:6px">能力舱（点一条开/关；关着的在调用时跳过那一路、不花那份成本）</div><div class="list" id="evocaps"></div></div>`
-  loadEvo()
+
+  for (const sw of $$('#evocaps .switch')) {
+    sw.onchange = async () => {
+      sw.disabled = true
+      try { await post('/api/capabilities', { id: sw.dataset.cap, enabled: sw.checked }); await refreshFoot(); route() } catch (e) { sw.checked = !sw.checked; sw.disabled = false; alert(e.message) }
+    }
+  }
+  for (const b of $$('#stagedlist button[data-act]')) {
+    b.onclick = async () => {
+      b.disabled = true
+      try { await post('/api/staged', { action: b.dataset.act, id: b.dataset.id }); route() } catch (e) { alert(e.message); b.disabled = false }
+    }
+  }
+  if ($('#emb-save')) {
+    $('#emb-save').onclick = async () => {
+      const msg = $('#emb-msg'); msg.className = 'msg'; msg.textContent = '保存中…'
+      try {
+        await post('/api/embedding', { url: $('#emb-url').value.trim(), model: $('#emb-model').value.trim(), timeoutMs: Number($('#emb-timeout').value) || undefined })
+        msg.textContent = '已保存，正在重新检测…'
+        route()
+      } catch (e) { msg.className = 'msg bad'; msg.textContent = `保存没成：${e.message}` }
+    }
+  }
+  if ($('#emb-recheck')) $('#emb-recheck').onclick = () => route()
 }
 
 /* ── 人格 ── */
-let curFile = 'identity'
-async function loadPersona() {
-  const p = await api('/api/persona')
-  const st = p.enabled ? '<div class="banner on">人格系统已启动 · ' + esc((p.startedAt||'').slice(0,19).replace('T',' ')) + '</div>'
-    : '<div class="banner off">人格系统还没启动——按下面的按钮才启用（建 self/ 模板、登记连续性链、开始注入人格卡）。</div>'
-  $('#pstate').innerHTML = st + `
-    <div class="card">
-      <div class="row">
-        <button id="pstart" class="primary ${p.enabled?'off':''}">${p.enabled ? '停用人格系统' : '启动人格系统'}</button>
-        <span class="hint">${p.enabled ? '再按一下停用（人格卡不再注入）' : '按了才建模板、登记链、开始注入'}</span>
+let currentFile = 'identity'
+let personaFiles = []
+
+async function viewPersona(main, token) {
+  main.innerHTML = '<div class="loading">正在读人格文件…</div>'
+  let p, cfg
+  try { [p, cfg] = await Promise.all([api('/api/persona'), api('/api/config')]) }
+  catch (e) { main.innerHTML = `<div class="empty">读人格状态失败：${esc(e.message)}</div>`; return }
+  if (token !== S.viewToken) return
+  const enabled = !!p.enabled
+  const personaCfg = (cfg.config && cfg.config.persona) || p.config || {}
+  const appCfg = (cfg.config && cfg.config.app) || {}
+  const defaultOn = appCfg.personaDefault !== false
+  const label = String(personaCfg.name || '').trim() || '人格'
+  personaFiles = p.files || []
+  if (!personaFiles.some((f) => f.name === currentFile)) currentFile = personaFiles[0]?.name || 'identity'
+
+  main.innerHTML = `
+    <div class="page-head"><h1>人格</h1><p class="lead">self/ 下的人格文件和每轮人格卡；改完存回自己的数据目录（不会随插件更新被覆盖）。</p></div>
+    <div class="banner ${enabled ? 'on' : 'off'}">${enabled
+      ? `人格系统已启动${p.startedAt ? ` · ${esc(fmtTime(p.startedAt))}` : ''} —— 每轮会注入人格卡和记忆投影`
+      : '人格系统还没启动 —— 按下面「启动人格系统」才启用（建 self/ 模板、登记连续性链、开始注入人格卡）'}</div>
+    <div class="panel">
+      <div class="btnrow" style="margin-bottom:10px">
+        <button id="pstart" class="${enabled ? 'danger' : 'primary'}">${enabled ? '停用人格系统' : '启动人格系统'}</button>
+        <span class="hint">${enabled ? '再按一下停用（人格卡不再注入）' : '按了才建模板、登记链、开始注入'}</span>
+        <span class="msg" id="pmsg"></span>
       </div>
-    </div>
-    <div class="card">
-      <div class="kv">
-        <span>连续性</span><span>#${p.identity?.seq ?? 0} · 链${p.chain?.ok ? '完整' : '断了'} ${p.chain?.rows ?? 0} 条</span>
-        <span>人格指纹</span><span>${esc(p.charter || '—')} ${p.missing?.length ? '（缺：'+esc(p.missing.join(','))+'）' : ''}</span>
-        <span>每轮人格卡</span><span>${p.cardChars || 0} 字</span>
+      <div class="kvline">
+        <span>连续性</span><span>#${p.identity?.seq ?? 0} · 链${p.chain?.ok ? '完整' : '断了'} · ${p.chain?.rows ?? 0} 条${(p.chain?.problems || []).length ? ` · <span class="pill bad">问题 ${(p.chain.problems || []).length}</span>` : ''}</span>
+        <span>人格指纹</span><span>${esc(p.charter || '—')}${(p.missing || []).length ? ` <span class="pill warn">缺 ${esc((p.missing || []).join(','))}</span>` : ''}</span>
+        <span>每轮人格卡</span><span>${p.cardChars ?? 0} 字</span>
         <span>记忆</span><span>${p.records?.count ?? 0} 条</span>
         <span>行</span><span>${esc(p.line || '')}</span>
       </div>
-    </div>`
-  const cf = p.config || {}
-  if ($('#cfname')) { $('#cfname').value = cf.name || ''; $('#cfaccount').value = cf.account || ''; $('#cfborn').value = cf.born || '' }
-  if ($('#cfsave')) $('#cfsave').onclick = async () => {
-    const r = await api('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ persona: { name: $('#cfname').value, account: $('#cfaccount').value, born: $('#cfborn').value } }) })
-    alert(r.ok ? '设置已保存' : (r.error || '失败'))
-  }
-  $('#pstart').onclick = async () => {
-    const r = await api(p.enabled ? '/api/persona/stop' : '/api/persona/start', { method: 'POST', headers: {'content-type':'application/json'}, body: '{}' })
-    if (r.ok) loadPersona(); else alert(r.error || '失败')
-  }
-  const names = (p.files || []).map((f) => f.name)
-  $('#pfilelist').innerHTML = names.map((n) => `<button data-n="${n}" class="${n===curFile?'on':''}">${n}</button>`).join('')
-  $$('#pfilelist button').forEach((b) => b.onclick = () => { curFile = b.dataset.n; openFile() })
-  openFile()
-}
-async function openFile() {
-  const r = await api('/api/persona/file?name=' + encodeURIComponent(curFile))
-  $('#pfiletitle').textContent = curFile + '.md'
-  $('#ptext').value = r.text || ''
-  $$('#pfilelist button').forEach((b) => b.classList.toggle('on', b.dataset.n === curFile))
-}
-function personaTab() {
-  $('#tab-persona').innerHTML = `
-    <div id="pstate"><div class="hint">加载…</div></div>
-    <div class="card">
-      <div class="row"><b>默认配置</b><span class="hint">人格的通用信息（默认值），这里可以改</span></div>
-      <div class="row">
-        <label>名字 <input id="cfname" type="text"></label>
-        <label>账号 <input id="cfaccount" type="text"></label>
-        <label>生日 <input id="cfborn" type="text"></label>
-        <button id="cfsave">保存设置</button>
+    </div>
+
+    <div class="cols2">
+      <div class="panel">
+        <h3><b>默认配置</b><span class="hint" style="font-weight:400">通用默认值，存在数据目录 config.json；默认名字「汐」，账号和生日默认空</span></h3>
+        <div class="setrow"><span><b>名字</b><em>按钮名字和人格称呼都跟它走</em></span><input id="cfname" type="text" placeholder="名字（默认：汐）" value="${esc(personaCfg.name || '')}"></div>
+        <div class="setrow"><span><b>账号</b><em>可选；默认空字符串</em></span><input id="cfaccount" type="text" placeholder="账号（可选）" value="${esc(personaCfg.account || '')}"></div>
+        <div class="setrow"><span><b>生日</b><em>可选，YYYY-MM-DD；默认空</em></span><input id="cfborn" type="text" placeholder="生日（可选，YYYY-MM-DD）" value="${esc(personaCfg.born || '')}"></div>
+        <div class="btnrow" style="margin-top:10px"><button id="cfsave" class="primary">保存默认配置</button><span class="msg" id="cfmsg"></span></div>
+      </div>
+      <div class="panel">
+        <h3><b>会话人格按钮</b><span class="hint" style="font-weight:400">输入框旁边 / 模型选择旁边那颗「${esc(label)}」</span></h3>
+        <div class="setrow">
+          <span><b>默认所有会话都开</b><em>${defaultOn
+            ? `已开：任何会话默认都挂着「${esc(label)}」；在某个会话里点一下只关那一个`
+            : `关着：只有手动点过「${esc(label)}」的会话才挂人格`}</em></span>
+          <input class="switch" id="pm-default" type="checkbox" ${defaultOn ? 'checked' : ''}>
+        </div>
+        <div class="hint" style="margin-top:8px">按钮名字跟上面的人格「名字」走，现在叫「${esc(label)}」，不另设一套名字。人格系统没启动时那颗按钮是灰的。控制台随 DSH 打开自动启动、关闭一起关闭。</div>
+        <div class="msg" id="pmmsg" style="margin-top:6px"></div>
       </div>
     </div>
-    <div class="grid2">
-      <div class="card files"><div class="hint" style="margin-bottom:6px">人格文件</div><div id="pfilelist"></div></div>
-      <div class="card">
-        <div class="row" style="margin-bottom:6px"><b id="pfiletitle">identity.md</b><span style="flex:1"></span><button id="psave">保存</button></div>
-        <textarea id="ptext" spellcheck="false"></textarea>
-        <div class="hint">保存前会留一份 .bak-时间戳 备份。</div>
+
+    <div class="panel">
+      <h3><b>人格文件</b><span class="hint" style="font-weight:400">改的是数据目录里的 self/*.md；保存前会留 .bak-时间戳 备份</span></h3>
+      <div class="dialog-grid">
+        <div class="self-nav" id="pfilelist">${personaFiles.map((f) => `<button data-n="${esc(f.name)}" class="${f.name === currentFile ? 'on' : ''}"><span>${esc(f.name)}.md</span><i>${f.exists ? (f.chars ?? 0) + ' 字' : '空'}</i></button>`).join('')}</div>
+        <div>
+          <div class="btnrow" style="margin-bottom:8px"><b id="pfiletitle">${esc(currentFile)}.md</b><span style="flex:1"></span><button id="psave" class="primary">保存</button><span class="msg" id="pfmsg"></span></div>
+          <textarea class="self-editor" id="ptext" spellcheck="false"></textarea>
+          <div class="hint" style="margin-top:6px">这份文件是人格系统的源：每轮人格卡从它和 anchor / persona-core 来。</div>
+        </div>
       </div>
     </div>`
-  $('#psave').onclick = async () => {
-    const r = await api('/api/persona/file', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ name: curFile, text: $('#ptext').value }) })
-    alert(r.ok ? '已保存（' + r.chars + ' 字）' : (r.error || '失败'))
+
+  if ($('#pm-default')) {
+    $('#pm-default').onchange = async (e) => {
+      e.target.disabled = true
+      try {
+        const next = e.target.checked
+        await post('/api/config', { app: { personaDefault: next } })
+        $('#pmmsg').textContent = next ? '已开：所有会话默认都挂人格' : '已关：只有手动点过的会话才挂人格'
+        $('#pmmsg').className = 'msg'
+        e.target.disabled = false
+        await refreshFoot()
+      } catch (err) { e.target.checked = !e.target.checked; e.target.disabled = false; $('#pmmsg').className = 'msg bad'; $('#pmmsg').textContent = `没成：${err.message}` }
+    }
   }
-  loadPersona()
+  $('#cfsave').onclick = async () => {
+    const msg = $('#cfmsg'); msg.className = 'msg'; msg.textContent = '保存中…'
+    try {
+      await post('/api/config', { persona: { name: $('#cfname').value.trim(), account: $('#cfaccount').value.trim(), born: $('#cfborn').value.trim() } })
+      msg.textContent = '已保存到 config.json'
+      await refreshFoot()
+    } catch (e) { msg.className = 'msg bad'; msg.textContent = `没成：${e.message}` }
+  }
+  $('#pstart').onclick = async () => {
+    const msg = $('#pmsg'); msg.className = 'msg'; msg.textContent = '处理中…'
+    try {
+      const r = await post(enabled ? '/api/persona/stop' : '/api/persona/start', {})
+      msg.textContent = r.enabled ? '人格系统已启动' : '人格系统已停用'
+      await refreshFoot(); route()
+    } catch (e) { msg.className = 'msg bad'; msg.textContent = `没成：${e.message}` }
+  }
+  const openFile = async () => {
+    try {
+      const r = await api('/api/persona/file?name=' + encodeURIComponent(currentFile))
+      $('#pfiletitle').textContent = currentFile + '.md'
+      $('#ptext').value = r.text || ''
+    } catch (e) { $('#pfmsg').className = 'msg bad'; $('#pfmsg').textContent = `读不到：${e.message}` }
+    for (const b of $$('#pfilelist button')) b.classList.toggle('on', b.dataset.n === currentFile)
+  }
+  for (const b of $$('#pfilelist button')) b.onclick = () => { currentFile = b.dataset.n; $('#pfmsg').textContent = ''; openFile() }
+  $('#psave').onclick = async () => {
+    const msg = $('#pfmsg'); msg.className = 'msg'; msg.textContent = '保存中…'
+    try {
+      const r = await post('/api/persona/file', { name: currentFile, text: $('#ptext').value })
+      msg.textContent = `已保存（${r.chars ?? ''} 字）`
+      personaFiles = personaFiles.map((f) => f.name === currentFile ? { ...f, exists: true, chars: r.chars } : f)
+      const nav = $(`#pfilelist button[data-n="${currentFile}"] i`)
+      if (nav) nav.textContent = `${r.chars ?? ''} 字`
+    } catch (e) { msg.className = 'msg bad'; msg.textContent = `没成：${e.message}` }
+  }
+  openFile()
 }
 
-/* ── boot ── */
-memoryTab(); projectTab(); mapTab(); evoTab(); personaTab()
-api('/api/overview').then((o) => {
-  $('#home').textContent = `数据目录 ${o.home} · 记忆 ${o.memory.total} 条 · 人格 ${o.persona.enabled ? '已启动' : '未启动'}${o.mood?.word ? ' · 心情 ' + o.mood.word : ''} · 长势 ${o.growth?.stageLabel || '—'}`
-})
+/* ── 路由 ── */
+function route() {
+  closeModal()
+  const id0 = (location.hash || '#overview').slice(1)
+  const view = NAV.some((v) => v.id === id0) ? id0 : 'overview'
+  S.view = view
+  const token = ++S.viewToken
+  renderNav()
+  const main = $('#main')
+  main.scrollTop = 0
+  if (view === 'overview') return viewOverview(main, token)
+  if (view === 'memory') return viewMemory(main, token)
+  if (view === 'project') return viewProject(main, token)
+  if (view === 'map') return viewMap(main, token)
+  if (view === 'evo') return viewEvo(main, token)
+  if (view === 'persona') return viewPersona(main, token)
+}
+
+window.addEventListener('hashchange', route)
+renderNav()
+refreshFoot()
+route()
 </script>
 </body>
 </html>

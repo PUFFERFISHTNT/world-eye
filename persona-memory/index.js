@@ -58,10 +58,10 @@ export function apply(ctx) {
   try {
     if (typeof ctx.inject === 'function') {
       ctx.inject(['webServer', 'connection'], (cx) => {
-        try { mountSettingsRoutes(cx, { home, pluginDir, say }) } catch (e) { say(`设置页接口没挂上：${e?.message || e}`) }
+        try { mountSettingsRoutes(cx, { home, pluginDir, say, autoStart: true }) } catch (e) { say(`设置页接口没挂上：${e?.message || e}`) }
       })
     } else {
-      mountSettingsRoutes(ctx, { home, pluginDir, say })
+      mountSettingsRoutes(ctx, { home, pluginDir, say, autoStart: true })
     }
   } catch (e) { say(`设置页接口没挂上：${e?.message || e}`) }
 

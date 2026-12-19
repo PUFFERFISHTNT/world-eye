@@ -318,7 +318,8 @@ test('控制台 HTTP：overview / projection / starmap(brain) / growth / capabil
   assert.equal(mem.records[0].gist, '控制台测试记忆')
   const page = await fetch(base + '/')
   assert.equal(page.status, 200)
-  assert.ok((await page.text()).includes('世界之眼'))
+  const html = await page.text()
+  assert.ok(html.includes('人格记忆') && html.includes('starmap-view.js'), '控制台页面换了新 UI（星图用 starmap-view.js）')
 })
 
 test('工具注册：16 个 eye_* 工具挂上，参数根都是 object/additionalProperties:false，关键 execute 能跑', async (t) => {
