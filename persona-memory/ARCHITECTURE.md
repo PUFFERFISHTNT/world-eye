@@ -22,6 +22,7 @@ lib/
   neuron.mjs            事实链图、大脑布局（ lobes / bx-by 坐标）、激活
   day.mjs               本机日期（localDay / localStamp；别拿 UTC 的 toISOString 当「今天」）
   growth.mjs            自进化长势（四个旋钮 + 硬边界 + 10 轮结算；autoTick / maybeAutoTick 自动记轮；自评信号队列 queueSignals/pendingSignals/drainSignals；cue 说清动了哪颗旋钮）
+  owner-explicit.mjs    主人的明确表达要求（「以后短点 / 再细一点」）→ owner_explicit 信号（pre-step 读 user 消息，只认在说我说话方式的小句）
   capabilities.mjs      能力舱登记表 + 开关 + 使用记录 + 索引
   persona.mjs           人格文件、模板、人格卡、连续性链、启动/停用
   identity.mjs          连续性链（哈希链 + 人格指纹）

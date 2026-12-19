@@ -432,7 +432,8 @@ export function registerPersonaMemoryTools(ctx, deps) {
     description: '自进化的长势：四个表达旋钮（话量 verbosity / 幽默 humor / 情绪外化 emotionRate / 主动 initiative）在硬边界里慢慢漂。'
       + '只有三类信号推动：self_judged（自己说太干/话多/太演）、outcome（返工/干净干成）、owner_explicit（用户明确说要短/要细）；夸奖批评不进参数。'
       + '每 10 轮结算一次，阶段只夹显示值。action=view（默认）/ tick（记一轮：clean + signals）/ cue（一句话）。'
-      + '写日记时用 eye_write 的 signal 入队也行，自动长势记轮时会把队里的信号一起带上。',
+      + '写日记时用 eye_write 的 signal 入队也行，自动长势记轮时会把队里的信号一起带上；'
+      + '主人当场说「以后短点 / 再细一点」会从会话里自动认成 owner_explicit 信号入队（pre-step 钩子）。',
     parameters: {
       action: { type: 'string', description: 'view（默认）/ tick / cue' },
       clean: { type: 'boolean', description: 'tick 时：这一轮是否干净收尾' },
