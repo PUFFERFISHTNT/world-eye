@@ -19,20 +19,24 @@
 const CLAUSE_SPLIT = /[。！!？?；;\n]+/
 const SUB_SPLIT = /[，,]+/
 
-/** 一条 direct user 消息里的正文（role=user 且 source.kind=user；别的来源不算主人亲口） */
+/**
+ * 最新一条 direct user 消息的正文（role=user 且 source.kind=user；别的来源不算主人亲口）。
+ * 只取最后一条：pre-step 拿到的 messages 是整个会话的列表，要是把所有 user 消息拼起来，
+ * 之后每一轮都会把旧话重认一遍、重复入队。
+ */
 export function userTextFromMessages(messages) {
   if (!Array.isArray(messages)) return ''
-  const parts = []
-  for (const m of messages) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
     if (!m || m.role !== 'user' || m.source?.kind !== 'user') continue
-    if (typeof m.content === 'string') { parts.push(m.content); continue }
+    if (typeof m.content === 'string') return m.content.slice(0, 8000)
     if (!Array.isArray(m.content)) continue
     const t = m.content
       .filter((b) => b?.type === 'text' && typeof b.text === 'string')
       .map((b) => b.text).join('\n')
-    if (t) parts.push(t)
+    if (t) return t.slice(0, 8000)
   }
-  return parts.join('\n').slice(0, 8000)
+  return ''
 }
 
 /** 小句里说的是别的东西（视频/文章/文档…）且没提「你/您（说/写/…）」→ 不算 */

@@ -86,15 +86,15 @@ export function apply(ctx) {
               try {
                 const text = userTextFromMessages(evt?.messages)
                 if (text) {
-                  const key = `${evt?.turn ?? '-'}::${text.slice(0, 200)}`
-                  if (key !== lastKey) {
+                  /* 只认最新一条 user 消息的正文；同一段话在后续轮次里还是「最后一条」时别重认。
+                     人格/能力舱没开时不记 lastKey —— 开了之后同一条还能认。 */
+                  const key = text.slice(0, 200)
+                  if (key !== lastKey && personaState(home).enabled && caps.on('growth-dials', home)) {
                     lastKey = key
-                    if (personaState(home).enabled && caps.on('growth-dials', home)) {
-                      const sigs = ownerExplicitSignals(text)
-                      if (sigs.length) {
-                        queueSignals(home, sigs, { src: 'agent/pre-step' })
-                        say(`主人的明确表达要求入队：${sigs.join(', ')}`)
-                      }
+                    const sigs = ownerExplicitSignals(text)
+                    if (sigs.length) {
+                      queueSignals(home, sigs, { src: 'agent/pre-step' })
+                      say(`主人的明确表达要求入队：${sigs.join(', ')}`)
                     }
                   }
                 }
