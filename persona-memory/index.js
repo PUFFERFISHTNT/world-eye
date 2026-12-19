@@ -23,6 +23,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createStore } from './lib/store.mjs'
 import { personaState } from './lib/persona.mjs'
+import { readConfig } from './lib/config.mjs'
+import { PERSONA_SESSIONS_DIR, personaDefaultOn, personaIsOn } from './lib/session-persona.mjs'
 import { buildContextSection } from './lib/context.mjs'
 import { maybeAutoTick, queueSignals } from './lib/growth.mjs'
 import { ownerExplicitSignals, userTextFromMessages } from './lib/owner-explicit.mjs'
@@ -30,6 +32,7 @@ import { outcomeFeedbackSignals } from './lib/outcome-auto.mjs'
 import { writeProjection } from './lib/project.mjs'
 import * as caps from './lib/capabilities.mjs'
 import { registerPersonaMemoryTools } from './tools.mjs'
+import { mountSettingsRoutes } from './lib/settings-api.mjs'
 
 export const name = 'world-eye-persona-memory'
 export const inject = ['tools']
@@ -49,6 +52,19 @@ export function apply(ctx) {
   registerPersonaMemoryTools(ctx, { home, store, pluginDir, say })
   say(`人格记忆子系统已加载（数据目录 ${home}）`)
 
+  /* DSH 设置 →「人格记忆」一页（client.js）读的是宿主 /api/persona-memory/*：
+   * 状态 / 启动停用人格 / 默认配置 / 打开控制台。拿不到 webServer（headless、子会话）
+   * 就安静跳过，工具和注入照常。 */
+  try {
+    if (typeof ctx.inject === 'function') {
+      ctx.inject(['webServer', 'connection'], (cx) => {
+        try { mountSettingsRoutes(cx, { home, pluginDir, say }) } catch (e) { say(`设置页接口没挂上：${e?.message || e}`) }
+      })
+    } else {
+      mountSettingsRoutes(ctx, { home, pluginDir, say })
+    }
+  } catch (e) { say(`设置页接口没挂上：${e?.message || e}`) }
+
   /* 开局注入：稳定前缀（人格卡）+ 按需披露（记忆投影短快照）。
    * 只有「启动人格系统」之后才有字；text 是函数，按钮一按就生效、人格文件一改前缀 hash 就变。
    * 顺手带自进化的自动长势：人格开着、能力舱 growth-dials 开着时，按时间闸（30 分钟）
@@ -60,7 +76,21 @@ export function apply(ctx) {
         sctx.effect(() => sctx.systemPrompt.section({
           name: 'world-eye-persona-memory:persona',
           order: 900,
-          text: () => {
+          text: ({ agent } = {}) => {
+            /* 会话人格按钮（输入框旁边那颗）：跟世界之眼原版同一套——
+               全局人格系统开着 + 这个会话挂着（.on / 默认开且没 .off）才注入；
+               没有 sessionId（headless / 单元测试直接调）时只看全局开关。
+               按钮名字取人格设置里的名字，不另起名。 */
+            if (!personaState(home).enabled) return ''
+            const sessionId = agent?.session?.id ?? agent?.id
+            if (sessionId !== undefined) {
+              const on = personaIsOn({
+                dir: join(home, ...PERSONA_SESSIONS_DIR),
+                id: String(sessionId),
+                defaultOn: personaDefaultOn(readConfig(home)),
+              })
+              if (!on) return ''
+            }
             try {
               if (personaState(home).enabled && caps.on('growth-dials', home)) {
                 const r = maybeAutoTick(home, { actor: 'session' })

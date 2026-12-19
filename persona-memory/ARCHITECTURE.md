@@ -3,7 +3,8 @@
 `persona-memory` 只做人格 + 记忆。模块按职责分开，纯函数不碰 I/O，方便单测和离线验证。
 
 ```
-index.js                DSH 插件入口：建 store、注册工具、注入 systemPrompt section（人格开着时顺手 maybeAutoTick 记长势，结算后刷投影）
+index.js                DSH 插件入口：建 store、注册工具、挂设置页接口、注入 systemPrompt section（按会话开关；人格开着时顺手 maybeAutoTick 记长势，结算后刷投影）
+client.js               浏览器半端：DSH 设置 →「人格记忆」页 + 会话输入框旁的会话人格按钮
 tools.mjs               16 个 eye_* 工具（参数根 type:'object' + additionalProperties:false）
 cordis.patch.yml        bundle patch（world-eye-persona-memory）
 prompts/persona-core.md 每轮人格卡默认文本（数据目录里的同名文件可覆盖）
@@ -25,6 +26,8 @@ lib/
   owner-explicit.mjs    主人的明确表达要求（「以后短点 / 再细一点」）→ owner_explicit 信号（pre-step 读 user 消息，只认在说我说话方式的小句）
   capabilities.mjs      能力舱登记表 + 开关 + 使用记录 + 索引
   persona.mjs           人格文件、模板、人格卡、连续性链、启动/停用
+  session-persona.mjs   会话人格按钮的 .on/.off 标记（默认全开 / 单会话开关 / 按钮名跟人格命名走）
+  settings-api.mjs      DSH 设置页宿主接口 /api/persona-memory/*（状态 / 启动停用 / 默认配置 / 会话按钮 / 拉起控制台）
   identity.mjs          连续性链（哈希链 + 人格指纹）
   context.mjs           开局注入：稳定前缀（人格卡）+ 按需披露（投影短快照）
   docs.mjs              简报/日记/信/自我文档读写
@@ -69,8 +72,15 @@ console/
 ## DSH 集成
 
 `index.js` 导出 `name` / `inject=['tools']` / `apply(ctx)`。`ctx.tools.register(def)` 逐个注册工具
-（注意保持 `ctx` 方法调用，不要解构后再裸调）。若宿主提供 `ctx.inject(['systemPrompt'])`，
-就注册一个 order 900 的 section，文本由 `buildContextSection` 现算。
+（注意保持 `ctx` 方法调用，不要解构后再裸调）。
+
+- `ctx.inject(['systemPrompt'])`：注册 order 900 的 section，文本由 `buildContextSection` 现算；
+  人格系统启动后，带 sessionId 的会话还要看 `session-persona` 的 `.on` / 默认开且没 `.off`，
+  没挂就返回空串；没有 sessionId 的 headless 只按全局开关。
+- `ctx.inject(['webServer', 'connection'])`：挂 `/api/persona-memory/*`（`auth: 'required'`），
+  给 `client.js` 的设置页和会话人格按钮用；拿不到 webServer 就安静跳过。
+- `client.js` 注册两个槽：`settings.section`（id `persona-memory`，标签「人格记忆」）和
+  `conversation.input.right`（id `persona-memory-persona`，会话旁那颗人格按钮）。
 
 ## 测试
 

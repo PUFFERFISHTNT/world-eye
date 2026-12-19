@@ -1,6 +1,6 @@
 {
   "name": "dsh-world-eye-persona-memory",
-  "version": "0.3.9",
+  "version": "0.4.0",
   "description": "世界之眼 · 人格记忆子系统插件：记忆库（BM25 召回 / 归档 / 待批与回执 / 投影）、人格文件 / 人格卡 / 连续性链、记忆大脑与星图、自进化长势与能力舱；人格系统在控制台用按钮启动。",
   "keywords": [
     "dsh",
@@ -15,6 +15,7 @@
   "main": "index.js",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./package.json": "./package.json",
     "./store": "./lib/store.mjs",
     "./semantic": "./lib/semantic.mjs",
@@ -28,6 +29,7 @@
   "files": [
     "LICENSE",
     "index.js",
+    "client.js",
     "tools.mjs",
     "cordis.patch.yml",
     "lib",
@@ -45,6 +47,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-settings-plugins"
+      ]
     }
   },
   "scripts": {

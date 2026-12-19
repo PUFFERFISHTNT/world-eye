@@ -9,6 +9,12 @@ export const DEFAULT_CONFIG = {
     account: '',
     born: '',
   },
+  app: {
+    /* 2026-12-19：跟世界之眼原版同一套键名（config.json 的 app 段）
+       · personaDefault=true → 所有普通会话默认都挂着人格（单会话点一下写 .off 只关它）；
+         输入框旁边那颗按钮的文字跟 persona.name（人格设置里的命名）走 */
+    personaDefault: true,
+  },
 }
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
