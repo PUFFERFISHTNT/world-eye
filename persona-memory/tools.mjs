@@ -12,6 +12,7 @@ import { writeDoc, readDoc, SELF_TARGETS } from './lib/docs.mjs'
 import { personaStatus, startPersona, stopPersona, readSelfFile, writeSelfFile } from './lib/persona.mjs'
 import { readMood as readMoodState, feelMood as feelMoodState } from './lib/mood-store.mjs'
 import { writeProjection, readProjection, projectionPath } from './lib/project.mjs'
+import { localDay } from './lib/day.mjs'
 import * as neuron from './lib/neuron.mjs'
 import { buildStarMap } from './lib/starmap.mjs'
 import * as caps from './lib/capabilities.mjs'
@@ -210,7 +211,7 @@ export function registerPersonaMemoryTools(ctx, deps) {
     },
     async execute(args) {
       const target = String(args.target || 'brief')
-      const res = writeDoc(home, target, args.content, { append: typeof args.append === 'boolean' ? args.append : null, day: String(args.day || new Date().toISOString().slice(0, 10)) })
+      const res = writeDoc(home, target, args.content, { append: typeof args.append === 'boolean' ? args.append : null, day: String(args.day || localDay()) })
       if (args.signal) {
         try { res.signals = growth.queueSignals(home, args.signal, { src: `eye_write:${target}` }) } catch { /* 入队失败不影响写完 */ }
       }
@@ -227,7 +228,7 @@ export function registerPersonaMemoryTools(ctx, deps) {
       days: { type: 'number', description: '读最近几天（默认 1）' },
     },
     async execute(args) {
-      return readDoc(home, String(args.target || 'brief'), { day: String(args.day || new Date().toISOString().slice(0, 10)), days: Number(args.days) || 1 })
+      return readDoc(home, String(args.target || 'brief'), { day: String(args.day || localDay()), days: Number(args.days) || 1 })
     },
   })
 

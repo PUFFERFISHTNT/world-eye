@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { readMood } from './mood-store.mjs'
 import { personaStatus } from './persona.mjs'
 import { growthCue } from './growth.mjs'
+import { localStamp } from './day.mjs'
 
 /** 本地小工具（不 import store.mjs，避免 store ←→ project 循环依赖） */
 const tokenize = (q) => {
@@ -142,7 +143,7 @@ export function buildProjection(store, { home, pluginDir, cue = '', now = Date.n
   }
 
   const md = []
-  md.push(`# 记忆投影 · ${day(new Date(now).toISOString())}`)
+  md.push(`# 记忆投影 · ${localStamp(new Date(now))}`)
   md.push('')
   if (mood.word) {
     const ch = (mood.channelsView || []).map((c) => `${c.label} ${c.value.toFixed(2)}`).join(' / ')

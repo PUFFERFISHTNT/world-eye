@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { createStore } from '../../lib/store.mjs'
+import { localDay } from '../../lib/day.mjs'
+import { writeDoc } from '../../lib/docs.mjs'
 import { readMood, feelMood } from '../../lib/mood-store.mjs'
 import * as growth from '../../lib/growth.mjs'
 import * as caps from '../../lib/capabilities.mjs'
@@ -112,6 +115,27 @@ test('自评信号入队：只是先排着，自动长势记轮时带走；非�
   const g = growth.loadGrowth(home)
   assert.deepEqual(g.batch.at(-1).signals, ['self_judged:verbosity_down'])
   assert.equal(growth.pendingSignals(home).length, 0, '记完一轮队列清空')
+})
+
+test('本机日期：默认「今天」按本机时区（不是 UTC）；自动长势读当天 comms', async (t) => {
+  const { home } = await fresh(t)
+  assert.equal(localDay(new Date(2026, 11, 19, 0, 30)), '2026-12-19')
+  const w = writeDoc(home, 'journal', '本机日期测试')
+  assert.equal(w.path, join(home, 'journal', 'public', `${localDay()}.md`))
+  // 干净 home 只放一条今天 comms 的说话：自动长势靠它认「有产出」
+  const { home: home2 } = await fresh(t)
+  const at = new Date()
+  const first = growth.maybeAutoTick(home2, { at: at.getTime() })
+  assert.equal(first.reason, 'first-tick')
+  const s = growth.loadGrowth(home2)
+  growth.saveGrowth(home2, { ...s, lastTickAt: at.getTime() - 3600_000 })
+  mkdirSync(join(home2, 'comms'), { recursive: true })
+  const p2 = (n) => String(n).padStart(2, '0')
+  const hms = `${p2(at.getHours())}:${p2(at.getMinutes())}:${p2(at.getSeconds())}`
+  writeFileSync(join(home2, 'comms', `${localDay(at)}.md`), `- ${hms} [feishu] 我发给主人：测试\n`, 'utf8')
+  const r = growth.maybeAutoTick(home2, { at: at.getTime() })
+  assert.equal(r.sketched, true)
+  assert.equal(r.wrote, true)
 })
 
 test('index.js 注入：人格开着才注入；注入时按 30 分钟闸自动长势（人格没开不乱记）', async (t) => {
