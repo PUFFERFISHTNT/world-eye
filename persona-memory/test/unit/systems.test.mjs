@@ -10,7 +10,7 @@ import * as growth from '../../lib/growth.mjs'
 import * as neuron from '../../lib/neuron.mjs'
 import { personaStatus, startPersona, stopPersona, personaCard, SELF_FILES } from '../../lib/persona.mjs'
 import { buildContextSection } from '../../lib/context.mjs'
-import { buildProjection, writeProjection } from '../../lib/project.mjs'
+import { buildProjection, writeProjection, readProjection } from '../../lib/project.mjs'
 import { registerPersonaMemoryTools } from '../../tools.mjs'
 import { createConsoleApp } from '../../console/app.mjs'
 import { apply as applyPlugin } from '../../index.js'
@@ -114,6 +114,56 @@ test('index.js 注入：人格开着才注入；注入时按 30 分钟闸自动�
   growth.saveGrowth(home, { ...s, lastTickAt: Date.now() - 3600_000 })
   textFn()
   assert.equal(growth.loadGrowth(home).turns, 1)
+})
+
+test('长势 cue 说清动了哪颗旋钮（lastSettle.moved，不是记轮来由）', async (t) => {
+  const { home } = await fresh(t)
+  const s = growth.loadGrowth(home)
+  growth.saveGrowth(home, {
+    ...s, stage: 'familiar',
+    dials: { ...growth.DEFAULTS, emotionRate: 0.4 },
+    lastSettle: { at: new Date().toISOString(), turn: 10, moved: ['主动 0.40→0.42（这批大多干净收尾）'], why: '自动：session 有产出' },
+  })
+  const cue = growth.growthCue(home)
+  assert.ok(cue.includes('主动 0.40→0.42'), cue)
+  assert.ok(!cue.includes('session 有产出'), cue)
+})
+
+test('自动长势结算后投影当场刷新：这一轮注入里就看到刚变的旋钮', async (t) => {
+  const { home, store } = await fresh(t)
+  const oldEnv = process.env.PERSONA_MEMORY_HOME
+  process.env.PERSONA_MEMORY_HOME = home
+  t.after(() => { if (oldEnv === undefined) delete process.env.PERSONA_MEMORY_HOME; else process.env.PERSONA_MEMORY_HOME = oldEnv })
+  let textFn = null
+  const ctx = {
+    tools: { register: (d) => d },
+    logger: { info: () => {} },
+    inject: (_names, cb) => cb({
+      effect: (fn) => fn(),
+      systemPrompt: { section: (def) => { textFn = def.text; return def } },
+    }),
+  }
+  applyPlugin(ctx)
+  startPersona({ home, pluginDir })
+  textFn() // 基线 tick
+  // 摆好：批次里已有 9 轮干净，记一条记忆后正好满 10 轮结算；情绪外化放在能出 cue 的档
+  const s = growth.loadGrowth(home)
+  growth.saveGrowth(home, {
+    ...s, turns: 19, cleanTurns: 19,
+    batch: Array.from({ length: 9 }, () => ({ at: new Date().toISOString(), clean: true, signals: [] })),
+    dials: { ...growth.DEFAULTS, emotionRate: 0.37 },
+  })
+  store.remember({ gist: '自动长势结算：这一轮满 10 轮' })
+  const s2 = growth.loadGrowth(home)
+  growth.saveGrowth(home, { ...s2, lastTickAt: Date.now() - 3600_000 })
+  assert.equal(readProjection(home).includes('刚变了一点'), false, '结算前的投影还没这句')
+  const text = textFn()
+  assert.ok(text.includes('刚变了一点：主动 0.40→0.42'), text)
+  assert.ok(text.includes('情绪露得多一点'), text)
+  assert.ok(!text.includes('session 有产出'), text)
+  const g = growth.loadGrowth(home)
+  assert.equal(g.turns, 20)
+  assert.ok(g.lastSettle?.moved?.length >= 1)
 })
 
 test('人格系统：默认关；按钮启动建模板/登记链/才注入；前缀 hash 稳定，改了人格才变', async (t) => {
@@ -232,6 +282,9 @@ test('工具注册：16 个 eye_* 工具挂上，参数根都是 object/addition
     assert.equal(def.parameters.type, 'object')
     assert.equal(def.parameters.additionalProperties, false)
   }
+  const capDef = defs.get('eye_cap')
+  assert.ok(!/不注册工具/.test(capDef.description), 'eye_cap 说明别再写「关着的不注册工具」')
+  assert.ok(/调用时跳过/.test(capDef.description) && /立刻生效/.test(capDef.description))
   const run = (n, args) => defs.get(n).execute(args || {})
   const mem = await run('eye_remember', { gist: '工具测试一条' })
   assert.equal(mem.ok, true)

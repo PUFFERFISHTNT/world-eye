@@ -296,8 +296,10 @@ export function growthCue(root) {
   else if (shown.initiative <= 0.32) words.push('收着一点')
   if (shown.emotionRate >= 0.32) words.push('情绪露得多一点')
   if (shown.humor >= 0.4) words.push('玩笑多一点')
-  const why = s.lastSettle?.moved?.length ? String(s.lastSettle.why || '').trim() : ''
-  const tail = why ? ` · 刚变了一点：${why}` : ''
+  /* 说清「哪颗旋钮动了」：lastSettle.moved 里每句都带前后值和原因；
+     lastSettle.why 只是记轮时的来由（「自动：session 有产出」），放进投影像账本不像话。 */
+  const moved = s.lastSettle?.moved?.length ? String(s.lastSettle.moved[0] || '').trim() : ''
+  const tail = moved ? ` · 刚变了一点：${moved}` : ''
   return words.length ? `这阵子：${words.join('、')}${tail}` : ''
 }
 

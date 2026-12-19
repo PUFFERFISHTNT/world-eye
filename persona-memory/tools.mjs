@@ -442,7 +442,7 @@ export function registerPersonaMemoryTools(ctx, deps) {
 
   tool({
     name: 'eye_cap',
-    description: '能力舱：看、开、关这个插件里的可选能力（关着的不注册工具、不占上下文；改了下次加载生效）。'
+    description: '能力舱：看、开、关这个插件里的可选能力（16 个 eye_* 工具固定注册；关着的能力在调用时跳过那一路、不花那份成本；改完立刻生效，不用重启）。'
       + 'action=list（默认）/ get / on / off（要 id）。状态 rejected 的条目是判死的，不提供开关。',
     parameters: {
       action: { type: 'string', description: 'list（默认）/ get / on / off' },
