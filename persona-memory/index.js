@@ -26,6 +26,7 @@ import { personaState } from './lib/persona.mjs'
 import { buildContextSection } from './lib/context.mjs'
 import { maybeAutoTick, queueSignals } from './lib/growth.mjs'
 import { ownerExplicitSignals, userTextFromMessages } from './lib/owner-explicit.mjs'
+import { outcomeFeedbackSignals } from './lib/outcome-auto.mjs'
 import { writeProjection } from './lib/project.mjs'
 import * as caps from './lib/capabilities.mjs'
 import { registerPersonaMemoryTools } from './tools.mjs'
@@ -91,10 +92,10 @@ export function apply(ctx) {
                   const key = text.slice(0, 200)
                   if (key !== lastKey && personaState(home).enabled && caps.on('growth-dials', home)) {
                     lastKey = key
-                    const sigs = ownerExplicitSignals(text)
+                    const sigs = [...ownerExplicitSignals(text), ...outcomeFeedbackSignals(text)]
                     if (sigs.length) {
                       queueSignals(home, sigs, { src: 'agent/pre-step' })
-                      say(`主人的明确表达要求入队：${sigs.join(', ')}`)
+                      say(`会话信号入队：${sigs.join(', ')}`)
                     }
                   }
                 }
