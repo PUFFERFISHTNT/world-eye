@@ -20,7 +20,7 @@ lib/
   mood.mjs              六通道心情的物理层（半衰期 / 冲量 / 阻尼）
   mood-store.mjs        心情持久层（衰减、旧单轴迁移、history）
   neuron.mjs            事实链图、大脑布局（ lobes / bx-by 坐标）、激活
-  growth.mjs            自进化长势（四个旋钮 + 硬边界 + 10 轮结算；autoTick / maybeAutoTick 自动记轮；cue 说清动了哪颗旋钮）
+  growth.mjs            自进化长势（四个旋钮 + 硬边界 + 10 轮结算；autoTick / maybeAutoTick 自动记轮；自评信号队列 queueSignals/pendingSignals/drainSignals；cue 说清动了哪颗旋钮）
   capabilities.mjs      能力舱登记表 + 开关 + 使用记录 + 索引
   persona.mjs           人格文件、模板、人格卡、连续性链、启动/停用
   identity.mjs          连续性链（哈希链 + 人格指纹）

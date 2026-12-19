@@ -89,6 +89,31 @@ test('自动长势：maybeAutoTick 时间闸；上次 tick 后写过记忆就算
   assert.equal(g.cleanTurns, 1)
 })
 
+test('自评信号入队：只是先排着，自动长势记轮时带走；非白名单不进队列，没记不成轮就留着', async (t) => {
+  const { home, store } = await fresh(t)
+  const first = growth.maybeAutoTick(home, { at: Date.now() })
+  assert.equal(first.reason, 'first-tick')
+  const q = growth.queueSignals(home, 'praise:好棒,self_judged:verbosity_down', { src: 'test' })
+  assert.deepEqual(q.queued, ['self_judged:verbosity_down'])
+  assert.deepEqual(q.ignored, ['praise:好棒'])
+  assert.equal(q.pending, 1)
+  assert.equal(growth.pendingSignals(home).length, 1)
+  // 30 分钟闸没过：队列留着，不记轮
+  const soon = growth.maybeAutoTick(home)
+  assert.equal(soon.reason, 'too-soon')
+  assert.equal(growth.pendingSignals(home).length, 1)
+  // 时间闸过、有产出：记一轮，队里的信号带进这一批，队列清空
+  store.remember({ gist: '自评信号自动长势测试：写了一条记忆' })
+  const s = growth.loadGrowth(home)
+  growth.saveGrowth(home, { ...s, lastTickAt: Date.now() - 3600_000 })
+  const r = growth.maybeAutoTick(home)
+  assert.equal(r.sketched, true)
+  assert.deepEqual(r.tookSignals, ['self_judged:verbosity_down'])
+  const g = growth.loadGrowth(home)
+  assert.deepEqual(g.batch.at(-1).signals, ['self_judged:verbosity_down'])
+  assert.equal(growth.pendingSignals(home).length, 0, '记完一轮队列清空')
+})
+
 test('index.js 注入：人格开着才注入；注入时按 30 分钟闸自动长势（人格没开不乱记）', async (t) => {
   const { home, store } = await fresh(t)
   const oldEnv = process.env.PERSONA_MEMORY_HOME
@@ -308,6 +333,12 @@ test('工具注册：16 个 eye_* 工具挂上，参数根都是 object/addition
   assert.equal(doc.ok, true)
   const gr = await run('eye_growth', { action: 'tick', clean: true })
   assert.equal(gr.ok, true)
+  /* 写日记顺手自评：入队、非白名单被挡；等自动长势记轮带走 */
+  const wr = await run('eye_write', { target: 'journal', content: '今天话有点多。', signal: 'self_judged:verbosity_down,praise:好棒' })
+  assert.equal(wr.ok, true)
+  assert.deepEqual(wr.signals.queued, ['self_judged:verbosity_down'])
+  assert.deepEqual(wr.signals.ignored, ['praise:好棒'])
+  assert.equal(growth.pendingSignals(home).length, 1)
   const cap = await run('eye_cap', { action: 'list' })
   assert.ok(cap.capabilities.length >= 6)
   const feel = await run('eye_feel', { mood: '踏实', note: '测试' })
