@@ -392,8 +392,14 @@ test('主人明确的表达要求：只认在说我说话方式的小句（短 /
   assert.deepEqual(sig('下次说详细点'), ['owner_explicit:detail'])
   assert.deepEqual(sig('展开说说'), ['owner_explicit:detail'])
   assert.deepEqual(sig('多讲点'), ['owner_explicit:detail'])
+  assert.deepEqual(sig('主人怎么挑的也别写的详细'), ['owner_explicit:short'])
+  assert.deepEqual(sig('记忆那个部分可以再讲的详细一点'), ['owner_explicit:detail'])
   for (const no of ['这个视频太长了', '这篇文章很详细', '你好棒', '会不会太长了', '刚才那个视频是不是太长了',
-    '帮我写个详细点的计划', '这本书的插曲很细', '你回复评论少一点机械化用语', '不要写细节', '']) {
+    '帮我写个详细点的计划', '这本书的插曲很细', '你回复评论少一点机械化用语', '不要写细节', '',
+    // 真主人原话里差点误伤的几句（6739 条全扫时捞出来收紧的）
+    '我说的有点多，记得都记录下来一个个做', '不要讲具体的房间号', '再详细看看乡愁',
+    '优先把live2D做的精细一点', '你下次能不能不要一个任务长短跑', '视频时长可以压缩一点，别太长',
+    '你为什么让他再写', '但是里面没有具体讲义啊', '同型（题面照抄，答案写短版）']) {
     assert.deepEqual(sig(no), [], no)
   }
 })
