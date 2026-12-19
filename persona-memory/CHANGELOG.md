@@ -1,5 +1,20 @@
 # 更新记录
 
+## 0.3.2 — 2026-12-19
+
+自进化的自动长势：长势不用再等谁手动 tick。
+
+- `lib/growth.mjs` 新增 `maybeAutoTick(root, { minIntervalMs = 30min, ... })`：先看时间闸
+  （距上次 tick 不到 30 分钟直接返回 `too-soon`），到点了走 `autoTick`。
+- `autoTick` 的产出来源补上 `memory/records.jsonl` 的 mtime——独立插件里没有世界之眼的
+  `comms/` 和 `state.json` 账本，写进记忆库本身就算有产出（日记 / 简报 / 记忆任一条）。
+- `index.js` 的 systemPrompt section 的 `text`：人格开着且能力舱 `growth-dials` 开着时，
+  注入前调一次 `maybeAutoTick(home, { actor: 'session' })`（记不上不影响注入）。
+- `scripts/growth.mjs` 补 `init [--turns N]`（`seedGrowth`）和 `auto`（`autoTick`）两个命令；
+  想挂 cron 就调 `auto`。
+- 单测 29 → 31：`maybeAutoTick` 时间闸 / no-output / 写记忆算一轮；`index.js` 注入钩子
+  （人格没开不乱记、开局第一次只记基线、之后写记忆自动记一轮）。
+
 ## 0.3.1 — 2026-12-19
 
 说明对齐 + 补一个缺的脚本（不改召回算法）。

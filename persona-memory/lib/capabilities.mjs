@@ -54,7 +54,7 @@ export const REGISTRY = [
     desc: '四个表达旋钮（话量/幽默/情绪外化/主动）在硬边界里每 10 轮缓慢漂移：只由自评/结果/主人明确的话推动，夸奖批评不进参数；阶段只夹显示值。',
     defaultEnabled: true, cost: { model: false, ms: '每 10 轮结算一次，纯本地' },
     since: '2026-12-19', status: 'active', source: 'lib/growth.mjs',
-    how: 'node scripts/growth.mjs view|tick；eye_growth；投影里给一句 growthCue',
+    how: 'node scripts/growth.mjs view|tick|auto|init；eye_growth；人格开着时 index.js 每轮注入按 30 分钟闸自动 tick（上次 tick 后写过记忆/日记/简报算一轮）；投影里给一句 growthCue',
   },
   {
     id: 'brain-layout', name: '大脑布局与激活',

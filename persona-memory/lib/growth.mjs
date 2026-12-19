@@ -204,6 +204,10 @@ export function autoTick(root, { actor = 'wake', signals = [], at = Date.now() }
       } catch { /* 目录读不了就算了 */ }
     }
   }
+  if (!wrote) {
+    // 在这个插件里，写进记忆库本身就算有产出（这里没有世界之眼的 comms / wakes 账本）
+    try { if (statSync(join(root, 'memory', 'records.jsonl')).mtimeMs > since) wrote = true } catch { /* 还没写过记忆 */ }
+  }
   let failed = false
   try {
     const st = JSON.parse(readFileSync(join(root, 'state.json'), 'utf8'))
@@ -222,7 +226,21 @@ export function autoTick(root, { actor = 'wake', signals = [], at = Date.now() }
   const s = loadGrowth(root)
   s.lastTickAt = at
   saveGrowth(root, s)
-  return { sketched: true, clean, wrote, failed, ...r }
+  return { sketched: true, clean, wrote, failed, ...r, state: s }
+}
+
+/**
+ * 自进化的自动触发器：跟 autoTick 同一条路，但加了时间闸（默认 30 分钟最多看一次）。
+ * 挂在每轮注入（index.js 的 systemPrompt section）上，人格开着才走；平时只读一次
+ * state/growth.json，没到点就直接返回，几乎不花成本。
+ */
+export function maybeAutoTick(root, { minIntervalMs = 30 * 60 * 1000, ...opts } = {}) {
+  const at = Number(opts.at) || Date.now()
+  const s = loadGrowth(root)
+  if (s.lastTickAt && at - s.lastTickAt < minIntervalMs) {
+    return { sketched: false, reason: 'too-soon', turns: s.turns }
+  }
+  return autoTick(root, { ...opts, at })
 }
 
 export function growthLine(root, stageKey) {

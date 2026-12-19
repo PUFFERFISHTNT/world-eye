@@ -22,8 +22,10 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createStore } from './lib/store.mjs'
-import { personaStatus } from './lib/persona.mjs'
+import { personaState } from './lib/persona.mjs'
 import { buildContextSection } from './lib/context.mjs'
+import { maybeAutoTick } from './lib/growth.mjs'
+import * as caps from './lib/capabilities.mjs'
 import { registerPersonaMemoryTools } from './tools.mjs'
 
 export const name = 'world-eye-persona-memory'
@@ -45,14 +47,24 @@ export function apply(ctx) {
   say(`人格记忆子系统已加载（数据目录 ${home}）`)
 
   /* 开局注入：稳定前缀（人格卡）+ 按需披露（记忆投影短快照）。
-   * 只有「启动人格系统」之后才有字；text 是函数，按钮一按就生效、人格文件一改前缀 hash 就变。 */
+   * 只有「启动人格系统」之后才有字；text 是函数，按钮一按就生效、人格文件一改前缀 hash 就变。
+   * 顺手带自进化的自动长势：人格开着、能力舱 growth-dials 开着时，按时间闸（30 分钟）
+   * 看一次「上次 tick 之后有没有产出」，有就记一轮；记不上不影响注入。 */
   try {
     if (typeof ctx.inject === 'function') {
       ctx.inject(['systemPrompt'], (sctx) => {
         sctx.effect(() => sctx.systemPrompt.section({
           name: 'world-eye-persona-memory:persona',
           order: 900,
-          text: () => buildContextSection({ home, pluginDir }).text,
+          text: () => {
+            try {
+              if (personaState(home).enabled && caps.on('growth-dials', home)) {
+                const r = maybeAutoTick(home, { actor: 'session' })
+                if (r?.sketched) say(`长势自动记了一轮（${r.clean ? '干净' : '不干净'}）`)
+              }
+            } catch { /* 长势记不上不影响注入 */ }
+            return buildContextSection({ home, pluginDir }).text
+          },
         }), 'persona-memory.personaPrompt')
       })
     }
