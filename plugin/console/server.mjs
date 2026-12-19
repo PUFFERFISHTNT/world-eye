@@ -2155,9 +2155,12 @@ function dockerBin() {
   return 'docker'
 }
 const QQ_GATEWAY = () => process.env.WORLD_EYE_QQ_CONTAINER || 'snowluma'
-/** SnowLuma 容器里 Xvfb 的分辨率和登录窗二维码的位置（1920x1080 下裁 240x240）。 */
+/** SnowLuma 容器里 Xvfb 的分辨率和登录窗二维码的位置。
+ *  ⚠️ 2026-12-19：QQ 客户端把登录窗换成了 680x440 @ +620+310 的新布局（原来按 320x460 的旧窗裁），
+ *  二维码在窗内 x 474..605 / y 115..245 → 全屏 1094..1225 / 425..555；裁 164x164 留一圈白边才扫得着。
+ *  换布局后再改这里（量法：DISPLAY=:1 ffmpeg 截一张 680x440 的窗，找 QR 黑点边界）。 */
 const SNOWLUMA_DISPLAY = process.env.WORLD_EYE_QQ_DISPLAY || ':1'
-const SNOWLUMA_QR_CROP = process.env.WORLD_EYE_QQ_QR_CROP || '240:240:837:422'
+const SNOWLUMA_QR_CROP = process.env.WORLD_EYE_QQ_QR_CROP || '164:164:1077:408'
 function readNapcatQr() {
   const bin = dockerBin()
   const buf = execFileSync(bin, ['exec', 'napcat', 'cat', '/app/napcat/cache/qrcode.png'], { timeout: 8000, maxBuffer: 8 << 20 })
@@ -2222,11 +2225,11 @@ function qqClickAt(x, y) {
     return true
   } catch { return false }
 }
-/* 两个按钮在登录窗（320x460）里的相对位置，2026-11-08 13:39 从真截图上量的：
- *   弹窗「确定」≈ (249,273)；码过期后的「刷新」≈ (160,285)。
- * 两者挨得近不要紧——码正常时点「确定」那个位置，13:39 实测一个像素都没变（不会误触）。 */
+/* 两个按钮在登录窗里的相对位置：12-19 新布局 680x440 @ +620+310 上量的——
+ *   码过期后的「刷新」≈ (539,192)（窗内，= 全屏 1159,502）；
+ *   弹窗「确定」老坐标 (249,273) 是旧 320x460 窗的，新布局下落在密码框下沿，点它没有副作用，先留着。 */
 const QQ_BTN_OK = [249, 273]
-const QQ_BTN_REFRESH = [160, 285]
+const QQ_BTN_REFRESH = [539, 192]
 /** 这张图现在是什么状态：蓝按钮多=弹窗挡着；红字多=码过期。阈值是 13:38–13:39 三张真图量的
  *  （弹窗 1502 / 0，过期 0 / 447，正常码 0 / 178——企鹅身上的红远比过期红字少）。 */
 function qqCropStats() {

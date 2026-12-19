@@ -38,9 +38,20 @@ export const IGNORED = new Set(['praise', 'complaint', '夸', '嫌'])
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d)
 const round2 = (v) => Math.round(v * 100) / 100
+/** 「今天」按本机时区算：别拿 UTC 的 toISOString 当日期（东八区 0–8 点会算成昨天）。 */
+const localDay = (d = new Date()) => {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
 
 export function growthPaths(root) {
-  return { state: join(root, 'state', 'growth.json'), history: join(root, 'state', 'growth-history.jsonl') }
+  return {
+    state: join(root, 'state', 'growth.json'),
+    history: join(root, 'state', 'growth-history.jsonl'),
+    signals: join(root, 'state', 'growth-signals.jsonl'),
+  }
 }
 
 export function loadGrowth(root) {
@@ -171,6 +182,57 @@ export function settleTurn(root, { clean = false, signals = [], why = '', at = n
   return { state, moved, ignored, stage: state.stage }
 }
 
+/**
+ * 自评/主人明确要求 信号队列：写日记时顺手留一句自评（self_judged:verbosity_down 之类）
+ * 或会话 pre-step 认到主人说「以后短点」，先落 state/growth-signals.jsonl，
+ * 下一次自动长势记轮时一起带进那一批——不用每回都单独跑一次 grow tick。
+ * 非白名单（夸奖/批评）一律不进队列。
+ */
+export function pendingSignals(root) {
+  let txt = ''
+  try { txt = readFileSync(growthPaths(root).signals, 'utf8') } catch { return [] }
+  const out = []
+  for (const line of txt.split('\n')) {
+    if (!line.trim()) continue
+    try {
+      const r = JSON.parse(line)
+      const sig = String(r?.sig || '').trim()
+      const kind = sig.split(':')[0]
+      if (sig && SIGNAL_WHITELIST.has(kind) && !IGNORED.has(kind)) out.push({ sig, at: r.at || '', src: r.src || '' })
+    } catch { /* 坏行跳过 */ }
+  }
+  return out
+}
+
+export function queueSignals(root, signals, { src = '', at = Date.now() } = {}) {
+  const list = (Array.isArray(signals) ? signals : String(signals || '').split(/[,，\n]/))
+    .map((s) => String(s).trim()).filter(Boolean)
+  const queued = []
+  const ignored = []
+  for (const sig of list) {
+    const kind = sig.split(':')[0]
+    if (!SIGNAL_WHITELIST.has(kind) || IGNORED.has(kind)) { ignored.push(sig); continue }
+    queued.push(sig)
+  }
+  if (queued.length) {
+    try {
+      mkdirSync(join(root, 'state'), { recursive: true })
+      const ts = new Date(at).toISOString()
+      appendFileSync(growthPaths(root).signals, queued.map((sig) => `${JSON.stringify({ at: ts, sig, src })}\n`).join(''), 'utf8')
+    } catch { /* 队列写不了不影响别的 */ }
+  }
+  return { ok: true, queued, ignored, pending: pendingSignals(root).length }
+}
+
+/** 取走队列（自动长势记完那一轮才清空；没记成轮就留着下次带）。 */
+export function drainSignals(root) {
+  const out = pendingSignals(root)
+  if (out.length) {
+    try { writeFileSync(growthPaths(root).signals, '', 'utf8') } catch { /* 清不掉下次还会带上 */ }
+  }
+  return out
+}
+
 /** 自动 tick：从上次 tick 到现在的证据（有产出、没失败）算一轮。 */
 export function autoTick(root, { actor = 'wake', signals = [], at = Date.now() } = {}) {
   const state = loadGrowth(root)
@@ -183,7 +245,7 @@ export function autoTick(root, { actor = 'wake', signals = [], at = Date.now() }
   const since = state.lastTickAt
   let wrote = false
   try {
-    const day = new Date(at).toISOString().slice(0, 10)
+    const day = localDay(new Date(at))
     const txt = readFileSync(join(root, 'comms', `${day}.md`), 'utf8')
     for (const line of txt.split('\n')) {
       const m = /^-\s*(\d{2}):(\d{2}):(\d{2})/.exec(line.trim())
@@ -210,19 +272,36 @@ export function autoTick(root, { actor = 'wake', signals = [], at = Date.now() }
     const wakes = Array.isArray(st.wakes) ? st.wakes : []
     failed = wakes.some((w) => String(w.status || '') === 'failed' && Date.parse(w.ts || '') > since)
   } catch { /* 读不到 state 就当没失败 */ }
-  if (!wrote && !failed) {
+  const queued = pendingSignals(root)
+  if (!wrote && !failed && !queued.length) {
     state.lastTickAt = at
     state.updatedAt = new Date(at).toISOString()
     saveGrowth(root, state)
     return { sketched: false, reason: 'no-output', wrote, failed, turns: state.turns }
   }
   const clean = wrote && !failed
-  const sig = failed ? [...signals, 'outcome:fail'] : signals
-  const r = settleTurn(root, { clean, signals: sig, why: `自动：${actor} ${clean ? '有产出' : wrote ? '有产出但失败' : '没看到产出但失败了'}`, at: new Date(at).toISOString() })
+  const merged = [...queued.map((q) => q.sig), ...(Array.isArray(signals) ? signals : [])]
+  const sig = failed ? [...merged, 'outcome:fail'] : merged
+  const reasonText = clean ? '有产出' : wrote ? '有产出但失败' : failed ? '没看到产出但失败了' : '只有自评信号'
+  const r = settleTurn(root, { clean, signals: sig, why: `自动：${actor} ${reasonText}`, at: new Date(at).toISOString() })
+  if (queued.length) drainSignals(root)
   const s = loadGrowth(root)
   s.lastTickAt = at
   saveGrowth(root, s)
-  return { sketched: true, clean, wrote, failed, ...r }
+  return { sketched: true, clean, wrote, failed, tookSignals: queued.map((q) => q.sig), ...r }
+}
+
+/**
+ * 自进化的自动触发器：跟 autoTick 同一条路，但加了时间闸（默认 30 分钟最多看一次）。
+ * 挂在会话 pre-step 上，代价只有读一次 state/growth.json，没到点就直接返回。
+ */
+export function maybeAutoTick(root, { minIntervalMs = 30 * 60 * 1000, ...opts } = {}) {
+  const at = Number(opts.at) || Date.now()
+  const s = loadGrowth(root)
+  if (s.lastTickAt && at - s.lastTickAt < minIntervalMs) {
+    return { sketched: false, reason: 'too-soon', turns: s.turns }
+  }
+  return autoTick(root, { ...opts, at })
 }
 
 export function growthLine(root, stageKey) {
@@ -278,8 +357,8 @@ export function growthCue(root) {
   else if (shown.initiative <= 0.32) words.push('收着一点')
   if (shown.emotionRate >= 0.32) words.push('情绪露得多一点')
   if (shown.humor >= 0.4) words.push('玩笑多一点')
-  const why = s.lastSettle?.moved?.length ? String(s.lastSettle.why || '').trim() : ''
-  const tail = why ? ` · 刚变了一点：${why}` : ''
+  const moved = s.lastSettle?.moved?.length ? String(s.lastSettle.moved[0] || '').trim() : ''
+  const tail = moved ? ` · 刚变了一点：${moved}` : ''
   return words.length ? `这阵子：${words.join('、')}${tail}` : ''
 }
 
@@ -292,5 +371,6 @@ export function growthView(root) {
     stageCap: stage.cap,
     shown: cappedDials(s.dials, s.stage),
     line: growthLine(root),
+    pendingSignals: pendingSignals(root).length,
   }
 }
