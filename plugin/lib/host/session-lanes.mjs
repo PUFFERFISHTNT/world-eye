@@ -10,6 +10,9 @@ import { STEER_SOCK, admitAwayKernel, clearLiveSession, writeLiveSession } from 
 import { attachPassiveRecall } from './passive-recall.mjs'
 import { sharedMemoryTarget } from '../../kernel/memory-target.mjs'
 import { readLegacyMemoryProjection, sharedMemoryInstructions } from './memory-projection.mjs'
+import {
+  personaDefaultOn, personaIsOn as personaOnFile, personaLabelFrom, setPersonaOn, validSessionId,
+} from './persona-sessions.mjs'
 
 const tidePrompt = () => process.env.WORLD_EYE_TIDE_ATTEMPT
   ? '\n\n## 本班沟通渠道：潮信\n给主人的回复用 eye_tide_reply。主动进度、结果与交接用 eye_tide_report。只写主人可见的简要内容；不通过飞书、QQ 或其他 IM 代发。\n如需给别的设备派活，用 eye_tide_task 查看设备和提议，让主人在潮信审核；提议生成不代表已经执行。\n只有主人这条留言以「记住：」或「记住（可跨端召回）：」开头时，才用 eye_remember(messageId: 当前留言编号)。工具直接核对原文；只有收到 committed 才说已经记住，pending 表示等共享记忆确认。'
@@ -216,42 +219,44 @@ export function attachSessionLanes({ cfg, ctx, loadPrompt, pluginDir, readCapabi
   // control and keeps its existing startup behaviour.
   const dedicatedApp = appLaneOn && isChildSession && !isDoorRound && !wakeLane
   const personaDir = join(world.root, 'state', 'persona-sessions')
-  const validSession = (id) => typeof id === 'string' && /^[A-Za-z0-9._:-]{1,160}$/.test(id)
+  const validSession = validSessionId
   function appPersonaVersion() {
     let text = ''
     try { text = loadPrompt('persona-core.md').replaceAll('\r\n', '\n').trim() } catch { /* file missing */ }
     return text ? createHash('sha256').update(text).digest('hex') : null
   }
-  const personaFile = (id) => join(personaDir, createHash('sha256').update(id).digest('hex') + '.on')
   let sessionRegistry = null
   let personaReady = false
-  const personaIsOn = (id) => validSession(id) && existsSync(personaFile(id))
+  /* 2026-12-19 04:3x 主人：「插件设置页面里面加一个按钮，如果开启就默认一直开启人格按钮
+     对于任何会话，就是那个汐的按钮，当然这个可以重命名，根据人格的名字」
+       · app.personaDefault=true → 任何普通会话默认都挂着人格（单会话点一下只关它自己）
+       · app.personaLabel → 输入框右边那颗按钮的文字；空就从人格卡里取名字 */
+  const personaDefault = () => { try { return personaDefaultOn(cfg()) } catch { return false } }
+  const personaLabel = () => { try { return personaLabelFrom({ cfg: cfg() || {}, loadPrompt }) } catch { return '人格' } }
+  const personaIsOn = (id) => personaOnFile({ dir: personaDir, id, defaultOn: personaDefault() })
 
   function sessionPersona(id, wanted) {
-    if (!personaReady) return { status: 503, error: 'session_persona_unavailable' }
-    if (!validSession(id)) return { status: 400, error: 'session_id_required' }
     const personaVersion = appPersonaVersion()
+    const label = personaLabel()
+    const defaultOn = personaDefault()
     if (wanted === undefined) {
-      return personaVersion ? { status: 200, on: personaIsOn(id), personaVersion }
+      /* 不给 sessionId = 设置页只问「按钮叫什么、默认开没开」（不回 on） */
+      if (!validSession(id)) {
+        return { status: 200, label, defaultOn, ...(personaVersion ? { personaVersion } : {}) }
+      }
+      if (!personaReady) return { status: 503, error: 'session_persona_unavailable' }
+      return personaVersion ? { status: 200, on: personaIsOn(id), label, defaultOn, personaVersion }
         : { status: 503, error: 'persona_prompt_unavailable' }
     }
+    if (!personaReady) return { status: 503, error: 'session_persona_unavailable' }
+    if (!validSession(id)) return { status: 400, error: 'session_id_required' }
+    if (wanted && !personaVersion) return { status: 503, error: 'persona_prompt_unavailable' }
     const session = sessionRegistry.get(id)
     if (!session || session.parentSession || session.header?.parentSession) {
       return { status: 404, error: 'session_unavailable' }
     }
-    if (wanted && !personaVersion) return { status: 503, error: 'persona_prompt_unavailable' }
-    const file = personaFile(id)
-    if (wanted) {
-      mkdirSync(personaDir, { recursive: true, mode: 0o700 })
-      const staging = file + '.' + randomUUID()
-      try {
-        writeFileSync(staging, '', { flag: 'wx', mode: 0o600 })
-        renameSync(staging, file)
-      } finally { rmSync(staging, { force: true }) }
-    } else {
-      rmSync(file, { force: true })
-    }
-    return { status: 200, on: wanted, ...(personaVersion && { personaVersion }) }
+    const on = setPersonaOn({ dir: personaDir, id, wanted: wanted === true, defaultOn })
+    return { status: 200, on, label, defaultOn, ...(personaVersion && { personaVersion }) }
   }
   if (typeof ctx.inject === 'function' && !isDoorRound && !wakeLane) {
     ctx.inject(['systemPrompt', 'sessions'], (sctx) => {

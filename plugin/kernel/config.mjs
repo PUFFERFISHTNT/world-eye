@@ -246,6 +246,16 @@ export const DEFAULT_CONFIG = {
     voice: '像一个认真看过、愿意承认自己没看懂、不急着下结论的人。短句，具体，不端着。',
     avoid: ['不冒充主人', '不编造看过但没看的内容', '不把私人日记的内容说出去'],
   },
+  /* 会话人格按钮（2026-12-19 04:3x 主人：「插件设置页面里面加一个按钮，如果开启就默认一直开启
+     人格按钮对于任何会话，就是那个汐的按钮，当然这个可以重命名，根据人格的名字」）。
+       · personaSessions：无界面 standalone App 车道整条默认挂（旧开关，保留）
+       · personaDefault：普通会话默认挂（每个会话点一下只关它自己）—— 设置页那颗新开关
+       · personaLabel：输入框右边那颗按钮的名字；空 = 从人格卡里取（「我叫**汐**」→ 汐） */
+  app: {
+    personaSessions: false,
+    personaDefault: false,
+    personaLabel: '',
+  },
 }
 
 export const isDeep = (v) => v && typeof v === 'object' && !Array.isArray(v)

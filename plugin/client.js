@@ -183,6 +183,8 @@ window.__ModuleLoader__.load({
       const [fo, setFo] = React.useState(null)
       const [foMsg, setFoMsg] = React.useState('')
       const [foBusy, setFoBusy] = React.useState(false)
+      /* 会话人格按钮的名字 / 默认开没开（2026-12-19：设置页里那颗总开关） */
+      const [personaInfo, setPersonaInfo] = React.useState(null)
       const pollRef = React.useRef(null)
 
       const load = async () => {
@@ -294,6 +296,7 @@ window.__ModuleLoader__.load({
          读不到就只是这一栏灰一句，整页照旧。 */
       React.useEffect(() => { loadModels() }, [])
       React.useEffect(() => { loadFailover() }, [])
+      React.useEffect(() => { jget('/persona').then(setPersonaInfo).catch(() => {}) }, [])
       /* 2026-10-26 20:22 主人：「如果延后了，延后到几点，实时更新」。
          只刷状态（不碰 config），页面开着时每 5 秒一次；切到后台就不刷。
          ⭐ 2026-10-29：加「上一次还没回来就不发下一次」。原因就是这次卡顿本身 ——
@@ -642,6 +645,31 @@ window.__ModuleLoader__.load({
           h('div', { 'data-we-kv': '' }, wakeLine),
           h('div', { 'data-we-plan': '' }, planText)),
 
+        /* 会话人格按钮（2026-12-19 04:3x 主人：「插件设置页面里面加一个按钮，如果开启就默认一直开启
+           人格按钮对于任何会话，就是那个汐的按钮，当然这个可以重命名，根据人格的名字」） */
+        (() => {
+          const app = cfg.app || {}
+          const on = app.personaDefault === true
+          const labelVal = String(app.personaLabel || '')
+          const resolved = personaInfo?.label || '汐'
+          const setApp = (p) => setCfg((c) => ({ ...c, app: { ...(c.app || {}), ...p } }))
+          return h('div', { 'data-we-sec': '', 'data-we-group': 'status', 'data-we-away': tab === 'status' ? undefined : '' },
+            h('div', { 'data-we-h': '' }, '会话人格按钮（输入框右边那颗）'),
+            h('div', { 'data-we-row': '', 'data-we-wrap': '' },
+              sw(on, () => setApp({ personaDefault: !on })),
+              h('span', { 'data-we-grow': '' }, on
+                ? `已开：任何会话一开就默认挂着「${resolved}」；在某个会话里点一下只关那一个`
+                : `关着：只有手动点过那颗按钮的会话才挂「${resolved}」`),
+              h('span', { 'data-we-note': '' }, '改完点上面「保存设置」')),
+            h('div', { 'data-we-row': '', 'data-we-wrap': '' },
+              h('span', {}, '按钮名字'),
+              h('input', {
+                'data-we-input': '', value: labelVal, placeholder: `留空 = 用人格名（${resolved}）`,
+                onChange: (e) => setApp({ personaLabel: e.target.value }),
+              }),
+              h('span', { 'data-we-note': '' }, `现在叫「${resolved}」——留空就从人格卡里取名字（「我叫**汐**」），填了就按你写的显示。`)))
+        })(),
+
         /* 在岸状态（2026-10-30 19:0x 主人：「设置里面要能看到在岸状态」）。
            /state 带 door 时用详细版（pid / 这一班在干嘛 / 最后接话）；宿主还没重启拿到新接口时，
            退回 doorGate + 今日在岸花费，至少知道在不在跑、跑到哪一步。 */
@@ -797,7 +825,8 @@ window.__ModuleLoader__.load({
        挂在输入框右侧、模型选择旁边（conversation.input.right 是 list 槽，多一颗不影响原来的）。
        点了打 /api/world-eye/persona：宿主把 world-eye:app 那段提示词挂上/摘掉，本会话下一轮生效。 */
     function PersonaChip({ sessionId }) {
-      const [state, setState] = React.useState({ on: false, ready: false, busy: false })
+      /* 按钮文字跟着人格名走（服务端从人格卡取 / config app.personaLabel 改名），拿不到再用「汐」兜底 */
+      const [state, setState] = React.useState({ on: false, ready: false, busy: false, label: '汐', defaultOn: false })
       const request = React.useRef()
       const latest = React.useRef({ sessionId, version: 0, busy: false })
       latest.current.sessionId = sessionId
@@ -815,7 +844,10 @@ window.__ModuleLoader__.load({
             const r = await fetch(`${API}/persona?${query}`, { signal: abort.signal, cache: 'no-store' })
             const j = await r.json()
             if (!abort.signal.aborted && latest.current.version === version) {
-              setState({ on: j.on === true, ready: r.ok && j.ok === true, busy: false })
+              setState({
+                on: j.on === true, ready: r.ok && j.ok === true, busy: false,
+                label: String(j.label || '汐'), defaultOn: j.defaultOn === true,
+              })
             }
           } catch { /* retry on next poll */ }
         }
@@ -837,7 +869,10 @@ window.__ModuleLoader__.load({
           })
           const j = await r.json()
           if (!abort.signal.aborted && r.ok && j.ok === true) {
-            setState({ on: j.on === true, ready: true, busy: false })
+            setState({
+              on: j.on === true, ready: true, busy: false,
+              label: String(j.label || state.label), defaultOn: j.defaultOn === true,
+            })
           }
         } catch { /* show last confirmed state */ }
         finally {
@@ -848,13 +883,14 @@ window.__ModuleLoader__.load({
         }
       }
       const on = state.on
+      const label = state.label || '汐'
       return h('button', {
         type: 'button',
         onClick: toggle,
         disabled: !state.ready || state.busy,
         title: on
-          ? '汐（在岸那套提示词）已挂在这个会话上 —— 点一下摘掉，回到普通 DSH'
-          : '点一下把「汐」挂到这个会话：共享硬规矩 + 人格卡 + 文风 + 小屋手册 + 记忆投影 + 工具表',
+          ? `${label}（在岸那套提示词）已挂在这个会话上${state.defaultOn ? '（设置里开了「默认所有会话都开」，点一下只关这个会话）' : ''} —— 点一下摘掉，回到普通 DSH`
+          : `点一下把「${label}」挂到这个会话：共享硬规矩 + 人格卡 + 文风 + 小屋手册 + 记忆投影 + 工具表`,
         style: {
           display: 'inline-flex', alignItems: 'center', gap: '5px',
           height: '26px', padding: '0 10px', marginRight: '6px',
@@ -866,7 +902,7 @@ window.__ModuleLoader__.load({
           opacity: state.ready ? (on ? 1 : 0.72) : 0.4,
           transition: 'all .15s ease',
         },
-      }, h('span', { style: { fontSize: '9px' } }, '●'), on ? '汐' : '汐')
+      }, h('span', { style: { fontSize: '9px' } }, '●'), label)
     }
 
     return {
