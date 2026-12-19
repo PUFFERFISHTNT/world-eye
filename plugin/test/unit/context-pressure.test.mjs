@@ -6,7 +6,7 @@ import * as zlib from 'node:zlib'
 import { test } from 'node:test'
 import {
   DEFAULT_PRESSURE, detectLane, pressureNote, pressureSettings, readContextTokens,
-  resolveLimitTokens, sessionDirName, sessionFileFor, usageTokensFromLine,
+  resolveLimitTokens, sessionDirName, sessionFileFor,
 } from '../../lib/context-pressure.mjs'
 import { attachContextPressure, pressureNoteFor, rememberPressure } from '../../lib/host/context-pressure.mjs'
 
@@ -15,14 +15,6 @@ const tmp = (t, prefix = 'we-cp-') => {
   t.after(() => rmSync(d, { recursive: true, force: true }))
   return d
 }
-
-test('上下文压力：usage 行取 input+cacheRead+cacheWrite，坏行/非 usage 行返回 0', () => {
-  const line = JSON.stringify({ type: 'assistant/message', data: { usage: { inputTokens: 1200, cacheReadTokens: 80000, cacheWriteTokens: 5000 } } })
-  assert.equal(usageTokensFromLine(line), 86200)
-  assert.equal(usageTokensFromLine('{"type":"other"}'), 0)
-  assert.equal(usageTokensFromLine('{not json but has "usage" inside and is long enough}'), 0)
-  assert.equal(usageTokensFromLine(''), 0)
-})
 
 test('上下文压力：阈值——低于 warnAt 不出声，过了 warnAt 提醒，过了 criticalAt 说快到线', () => {
   assert.equal(pressureNote({ tokens: 1000, limitTokens: 10000 }), '')
@@ -70,7 +62,7 @@ test('上下文压力：按会话 id 找会话文件（先 root 目录再兜底�
   assert.equal(sessionFileFor('missing', { root, sessionsRoot }), '')
 })
 
-test('上下文压力：读会话文件最后一条 usage（zstd 流式），mtime/size 没变走缓存', { skip: typeof zlib.zstdCompressSync !== 'function' }, async (t) => {
+test('上下文压力：读会话文件最后一条 usage（zstd -dc）', { skip: typeof zlib.zstdCompressSync !== 'function' }, async (t) => {
   const dir = tmp(t)
   const file = join(dir, 'session.v4.jsonl.zstd')
   const line = (n) => JSON.stringify({ type: 'assistant/message', data: { usage: { inputTokens: n, cacheReadTokens: 0, cacheWriteTokens: 0 } } })

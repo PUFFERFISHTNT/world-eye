@@ -12,10 +12,13 @@
 // 出海（wake）不设线（主人 2026-11-07 11:57）→ 0、不出提示；
 // 别的会话用 config.contextPressure.defaultLimitTokens（默认 200k）。
 // 找不到会话文件 / 读不出 usage / 没有阈值都安静返回空串，不卡注入。
-import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import * as zlib from 'node:zlib'
+
+// ⚠️ 会话文件是多帧 zstd（每次追加写一帧）；Node 的 zstd 解压只解第一帧，
+// 读不到后面的 usage。这里直接用 lib/context.mjs 的 readContextTokens（zstd -dc）。
+export { readContextTokens } from './context.mjs'
 
 export const DEFAULT_PRESSURE = {
   enabled: true,
@@ -54,55 +57,6 @@ export function sessionFileFor(sessionId, { root = '', sessionsRoot = '' } = {})
     }
   }
   return ''
-}
-
-/** 从一条会话事件行里取 usage：input + cacheRead + cacheWrite。不是 usage 行返回 0。 */
-export function usageTokensFromLine(line) {
-  if (typeof line !== 'string' || line.length < 40 || !line.includes('"usage"')) return 0
-  try {
-    const u = JSON.parse(line)?.data?.usage
-    if (!u) return 0
-    return (Number(u.inputTokens) || 0) + (Number(u.cacheReadTokens) || 0) + (Number(u.cacheWriteTokens) || 0)
-  } catch { return 0 }
-}
-
-const tokenCache = new Map() // file -> { mt, size, tokens }
-
-/** 流式解压会话文件，只留最后一条 usage 行；按 mtime+size 缓存，文件没变不重读。 */
-export async function readContextTokens(file) {
-  if (!file) return 0
-  let st
-  try { st = statSync(file) } catch { return 0 }
-  const hit = tokenCache.get(file)
-  if (hit && hit.mt === st.mtimeMs && hit.size === st.size) return hit.tokens
-  if (typeof zlib.createZstdDecompress !== 'function') return 0
-  const tokens = await new Promise((resolve) => {
-    let last = 0
-    let buf = ''
-    let done = false
-    const finish = () => { if (!done) { done = true; resolve(last) } }
-    try {
-      const rs = createReadStream(file)
-      const zs = zlib.createZstdDecompress()
-      rs.on('error', finish)
-      zs.on('error', finish)
-      zs.setEncoding('utf8')
-      zs.on('data', (chunk) => {
-        buf += chunk
-        let nl
-        while ((nl = buf.indexOf('\n')) >= 0) {
-          const n = usageTokensFromLine(buf.slice(0, nl))
-          if (n) last = n
-          buf = buf.slice(nl + 1)
-        }
-        if (buf.length > 8 * 1024 * 1024) buf = ''
-      })
-      zs.on('end', finish)
-      rs.pipe(zs)
-    } catch { finish() }
-  })
-  tokenCache.set(file, { mt: st.mtimeMs, size: st.size, tokens })
-  return tokens
 }
 
 /** 读 config.contextPressure（主插件传 world.cfg() 的整份配置进来）。 */

@@ -7,12 +7,25 @@
  * 用法：index.js 里 attachContextPressure(ctx, { cfg, say }) 挂 pre-step；
  *       session-lanes.mjs 里各段的 text 函数末尾接 pressureNoteFor(agent)。
  */
+import { statSync } from 'node:fs'
 import {
   detectLane, pressureNote, pressureSettings, readContextTokens, resolveLimitTokens, sessionFileFor,
 } from '../context-pressure.mjs'
 
 const notes = new Map() // sessionId -> note
 const MAX = 200
+const tokenCache = new Map() // file -> { mt, size, tokens }（文件没变不重读，省一次 zstd -dc）
+
+function tokensFor(file) {
+  let st
+  try { st = statSync(file) } catch { return Promise.resolve(0) }
+  const hit = tokenCache.get(file)
+  if (hit && hit.mt === st.mtimeMs && hit.size === st.size) return Promise.resolve(hit.tokens)
+  return readContextTokens(file).then((tokens) => {
+    tokenCache.set(file, { mt: st.mtimeMs, size: st.size, tokens })
+    return tokens
+  })
+}
 
 /** 记下某会话的提示（空串 = 删掉）。 */
 export function rememberPressure(sessionId, note) {
@@ -45,7 +58,7 @@ export function attachContextPressure(ctx, { cfg, say = () => {} } = {}) {
             if (sid !== undefined && sid !== null && p.enabled) {
               const file = sessionFileFor(sid, { root: process.cwd() })
               if (file) {
-                readContextTokens(file).then((tokens) => {
+                tokensFor(file).then((tokens) => {
                   const lane = detectLane()
                   const limitTokens = resolveLimitTokens(c, { lane })
                   rememberPressure(sid, pressureNote({ tokens, limitTokens, warnAt: p.warnAt, criticalAt: p.criticalAt }))
