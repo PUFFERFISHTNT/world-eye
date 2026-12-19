@@ -7,6 +7,7 @@ import { attachHttpRoutes } from './lib/host/http-routes.mjs'
 import { startWakeRuntime } from './lib/host/wake-runtime.mjs'
 import { attachSessionLanes } from './lib/host/session-lanes.mjs'
 import { attachOwnerExplicit } from './lib/host/owner-explicit.mjs'
+import { attachContextPressure } from './lib/host/context-pressure.mjs'
 import { createHostMemorySubmit } from './lib/host/memory-submit.mjs'
 import { readMemoryRemoteBinding, readRemoteExplicitRecall } from './lib/host/memory-remote.mjs'
 import { sharedMemoryTarget } from './kernel/memory-target.mjs'
@@ -147,6 +148,10 @@ export function apply(ctx) {
   /* 主人当场说「以后短点 / 再细一点」→ owner_explicit 信号入队（从 persona-memory 0.3.7 镜像）。
      只认最新一条 direct user 消息里的主人原话；门房/QQ 任务模板只抠「他说的原话」那一段。 */
   attachOwnerExplicit(ctx, { root: world.root, say })
+
+  /* 上下文压力提示（从 persona-memory 0.5.0 镜像）：pre-step 读会话 usage，
+     过阈值在注入末尾提醒先写记忆/日记/交接（门房 300k、QQ 250k、出海不设线）。 */
+  attachContextPressure(ctx, { cfg, say })
 
   /* ⭐ 2026-10-22 03:19 主人「你刚刚把自己关了[捂脸]」之后补的：
      hard 重启会把会话掐断，主人只看见窗口关了一下、一句解释都没有 —— 不能这样。

@@ -8,6 +8,7 @@ import { isWakeTaskArgv, readWakeSystem } from '../wake-prompt.mjs'
 import { thinkingCardArgs, thinkingCardEnabled } from '../thinking-card.mjs'
 import { STEER_SOCK, admitAwayKernel, clearLiveSession, writeLiveSession } from '../live-session.mjs'
 import { attachPassiveRecall } from './passive-recall.mjs'
+import { pressureNoteFor } from './context-pressure.mjs'
 import { sharedMemoryTarget } from '../../kernel/memory-target.mjs'
 import { readLegacyMemoryProjection, sharedMemoryInstructions } from './memory-projection.mjs'
 import {
@@ -124,7 +125,7 @@ export function attachSessionLanes({ cfg, ctx, loadPrompt, pluginDir, readCapabi
         } catch { /* 小屋手册丢了不影响聊天 */ }
         qqText += readToolbookIndex(world.root) + readCapabilityIndex(world.root) + readLessonIndex(world.root)
         sctx.effect(() => sctx.systemPrompt.section({ name: 'world-eye:qq', order: 3200,
-          text: () => qqText + sharedMemoryInstructions(world.root) }), 'world-eye.qqSystemPrompt')
+          text: ({ agent } = {}) => qqText + sharedMemoryInstructions(world.root) + pressureNoteFor(agent) }), 'world-eye.qqSystemPrompt')
         say(`QQ 守则已挂进系统提示词（${qqText.length} 字符，含人格卡${qqHasCore ? ' + core-lite' : ''}）`)
         return
       }
@@ -158,7 +159,7 @@ export function attachSessionLanes({ cfg, ctx, loadPrompt, pluginDir, readCapabi
       text += readToolbookIndex(world.root) + readCapabilityIndex(world.root) + readLessonIndex(world.root) + tidePrompt()
       if (isTideDock) text += '\n\n这是潮信在岸班。答复后调用 eye_tide_wait 原地等主人的下一句；收到下一句继续本班。收到 idle_timeout 时收工，不需要额外问候。'
       sctx.effect(() => sctx.systemPrompt.section({ name: 'world-eye:door', order: 3200,
-        text: () => text + sharedMemoryInstructions(world.root) }), 'world-eye.doorSystemPrompt')
+        text: ({ agent } = {}) => text + sharedMemoryInstructions(world.root) + pressureNoteFor(agent) }), 'world-eye.doorSystemPrompt')
       say(`门房守则已挂进系统提示词（${text.length} 字符）`)
     })
     // 插话 socket：门房班留老路径（值守已认），两种轮次共用 state/steer.sock。
@@ -265,7 +266,7 @@ export function attachSessionLanes({ cfg, ctx, loadPrompt, pluginDir, readCapabi
         const dispose = sctx.systemPrompt.section({
           name: 'world-eye:app',
           order: 3000,
-          text: ({ agent } = {}) => dedicatedApp || personaIsOn(agent?.session?.id ?? agent?.id) ? buildAppPrompt() : '',
+          text: ({ agent } = {}) => dedicatedApp || personaIsOn(agent?.session?.id ?? agent?.id) ? buildAppPrompt() + pressureNoteFor(agent) : '',
         })
         personaReady = !dedicatedApp && typeof sessionRegistry?.get === 'function'
         return () => { personaReady = false; sessionRegistry = null; dispose() }
@@ -308,7 +309,7 @@ export function attachSessionLanes({ cfg, ctx, loadPrompt, pluginDir, readCapabi
       } catch { /* 人格卡丢了不影响醒来守则 */ }
       wakeText += readToolbookIndex(world.root) + readCapabilityIndex(world.root) + readLessonIndex(world.root) + tidePrompt()
       sctx.effect(() => sctx.systemPrompt.section({ name: 'world-eye:wake', order: 3100,
-        text: () => wakeText + sharedMemoryInstructions(world.root) }), 'world-eye.wakeSystemPrompt')
+        text: ({ agent } = {}) => wakeText + sharedMemoryInstructions(world.root) + pressureNoteFor(agent) }), 'world-eye.wakeSystemPrompt')
       say(`醒来守则已挂进系统提示词（${wakeReason}，${wakeText.length} 字符）`)
     })
     // 插话 socket + 登记：出海。醒来跑着时主人说话，值守 steer 到这里，不再另起一个门房。
