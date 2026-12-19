@@ -79,6 +79,29 @@ node persona-memory/console/server.mjs      # → http://127.0.0.1:8793
 **记忆投影**（一屏快照 + 重新生成）、**记忆星图**（大脑 / 记忆 / 事实链 / 世界观，可缩放拖动）、
 **自进化**（长势 / 注入前缀 / 体检 / 能力舱开关）、**人格**（启动按钮、汇报、文件编辑、默认配置）。
 
+## 设置页（DSH 设置 → 人格记忆）
+
+装进 DSH 之后，**设置**里多一页「人格记忆」（`client.js` 注册 `settings.section`，`id: persona-memory`）：
+
+- 看状态：人格系统启没启、记忆热/归档/已被取代各多少条、数据目录、本地控制台在不在跑；
+- **启动 / 停用人格系统**（`POST /api/persona-memory/persona`，跟控制台那颗按钮同一个动作）；
+- **默认配置可改**：名字 / 账号 / 生日（`POST /api/persona-memory/config` → `config.json` 的 `persona` 段）；
+- **默认所有会话都开人格**开关（`config.json` 的 `app.personaDefault`，默认 true）；
+- **打开控制台**：没跑就自动拉起 `console/server.mjs`（127.0.0.1:8793）再开新标签页。
+
+同一份 `client.js` 还在会话输入框旁边（模型选择旁边）挂一颗**会话人格按钮**
+（`conversation.input.right`，`id: persona-memory-persona`）：
+
+- 按钮文字 = 人格设置里的名字（`config.persona.name`，其次人格卡「我叫**X**」），不另设名字；
+- 人格系统启动后点一下：把这个会话的人格注入开/关（`state/persona-sessions/<sha256>.on|.off`，
+  `GET|POST /api/persona-memory/persona?sessionId=…`）；`app.personaDefault=true` 时所有会话默认开，
+  点关只关这一个会话；`false` 时只有点过的会话才开；
+- 人格系统没启动时按钮灰着（先去设置页「启动人格系统」）。
+
+宿主侧接口在 `lib/settings-api.mjs`，挂在 `/api/persona-memory/*`（`auth: 'required'`，照
+`dsh-world-eye` 的 `ctx.inject(['webServer', 'connection'])` 挂法）；没有 webServer 的 headless /
+子会话安静跳过，工具和注入照常。
+
 ## 数据目录
 
 `$PERSONA_MEMORY_HOME`，默认 `~/.dsh/persona-memory`；没设 `PERSONA_MEMORY_HOME` 但设了

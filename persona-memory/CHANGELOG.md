@@ -1,5 +1,44 @@
 # 更新记录
 
+## 0.4.0 — 2026-12-19
+
+补上 DSH 设置页 + 会话旁的启用按钮（主人 11:10：「这个记忆插件控制台和设置页面没看到啊」
+「就是 DSH 设置的那个地方」「我说你那个记忆系统插件需要一个设置页面」「这本来就是世界之眼原版的
+一个功能」「那个汐的启用按钮呢」「在会话的」「就是在会话旁边的那个」「模型选择旁边」
+「按钮名字和人格设置里面的命名相同」——原版世界之眼在 DSH 设置里有「世界之眼」一页，会话输入框
+旁边（模型选择旁边）有颗会话人格按钮；人格记忆插件之前只有 8793 独立控制台，`package.json`
+也没有 `dsh.client`，装进 DSH 也不会在设置里出现，也没有会话旁那颗按钮）。
+
+- 新 `client.js`：`window.__ModuleLoader__.load` 注册 `settings.section`
+  （`id: persona-memory`，`label: 人格记忆`，`order: 32`），照 `dsh-world-eye` 的 slots 挂法；
+  页面显示人格状态 / 记忆条数 / 数据目录 / 控制台状态，提供启动・停用人格系统、默认配置
+  （名字 / 账号 / 生日）编辑保存、默认所有会话都开人格的开关、打开控制台（没跑自动拉起 8793）。
+  同一份 `client.js` 还注册 `conversation.input.right` 槽的会话人格按钮
+  （`id: persona-memory-persona`，顺序 120）：显示表情圆点 + 人格名字，点一下开/关这个会话的
+  人格注入；名字跟人格设置里的命名走（`config.persona.name` 优先，其次人格卡「我叫**X**」），
+  不另设第二套名字。
+- 新 `lib/session-persona.mjs`：按会话 `.on` / `.off` 标记（`state/persona-sessions/`，
+  sha256(sessionId) 文件名），语义照世界之眼原版 `lib/host/persona-sessions.mjs`——
+  `app.personaDefault=true`（默认值，保持「启动人格系统后所有会话都注入」的原行为）时除非有
+  `.off` 否则算开；`false` 时只有点过的 `.on` 会话才开。
+- 新 `lib/settings-api.mjs`：宿主侧 `/api/persona-memory/*`——`GET /state`、`POST /persona`
+  （无 sessionId 时 start/stop；带 sessionId+on 时切单个会话）、`GET /persona?sessionId=`
+  （按钮状态：on/ready/label/defaultOn）、`GET|POST /config`（只收 `persona.name/account/born`
+  三个字符串字段和 `app.personaDefault` 布尔）、
+  `POST /console/start`（TCP 探 8793，不在就 detached 起 `console/server.mjs` 并等端口）。
+  挂载走 `ctx.inject(['webServer', 'connection'], …)` + `ws.register({ kind:'prefix', auth:'required' })`，
+  老宿主仍按 `requestRejection` 复核；没有 webServer 就安静跳过。
+- `index.js` 的 systemPrompt section `text` 改收 `{ agent }`：全局人格系统启动后，有 sessionId 的
+  会话还要看这个会话挂没挂（`.on`/默认开且没 `.off`），没挂就返回空串；没有 sessionId 的
+  headless / 测试照旧只看全局开关。
+- `package.json`：版本 0.4.0；`exports["./client"]`、`files` 加 `client.js`；
+  `dsh.client = { platform: 'web', inject: [dsh-client-runtime, dsh-client-ui-settings, dsh-client-ui-settings-plugins] }`。
+- `index.js`：加载时挂设置页接口（拿不到 webServer 不影响工具与注入）。
+- 单测 39 → 47：设置接口状态 / 配置保存（白名单字段）/ 人格启动停用 / 控制台探活与拉起（注入 fake spawn）；
+  会话按钮接口（单会话 .on/.off、默认开点关只关自己、非法 sessionId 拒绝）；按钮名字跟人格命名走；
+  `index.js` 按会话注入；挂载注册 `kind/prefix/auth/path` 与无 webServer 安静跳过；`package.json`
+  与 `client.js` 两个槽（settings.section + conversation.input.right）结构校验。
+
 ## 0.3.9 — 2026-12-19
 
 outcome 从会话里自动认：以前长势的 outcome 只有「自动长势按有产出/失败记的 clean」和
