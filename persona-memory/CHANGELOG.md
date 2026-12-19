@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.3.6 — 2026-12-19
+
+「今天」统一按本机时区算：几处默认值原先把 `toISOString().slice(0,10)`（UTC 日期）当今天，
+在东八区 00:00–08:00 会算成昨天——日记/简报写错文件，自动长势去读昨天的 comms 文件。
+
+- 新 `lib/day.mjs`：`localDay()`（YYYY-MM-DD）/ `localStamp()`（YYYY-MM-DD HH:MM），按本机时区。
+- 换掉 UTC 日期的地方：`docs.mjs` 的 writeDoc/readDoc 默认 day、`tools.mjs` 的 eye_write/eye_read 默认 day、
+  `growth.mjs` autoTick 读 comms 的日期、`identity.mjs` voiceLine 读 comms 的日期、
+  `project.mjs` 投影头的时间戳（原来印 UTC）。
+- 单测 34 → 35：本机日期默认值与自动长势读当天 comms 文件的断言。
+
 ## 0.3.5 — 2026-12-19
 
 自评信号进自动长势：以前 self_judged / outcome / owner_explicit 只能手动 `eye_growth tick` 传，

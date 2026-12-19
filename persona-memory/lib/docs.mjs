@@ -1,6 +1,7 @@
 // lib/docs.mjs —— 自我文档 / 简报 / 日记 / 信 的读写（eye_write / eye_read）
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { localDay } from './day.mjs'
 
 export const SELF_TARGETS = ['identity', 'anchor', 'style-rules', 'voice', 'questions', 'taste', 'capabilities', 'goals', 'privacy', 'revisions']
 export const DOC_TARGETS = ['brief', 'journal', 'private', 'letter', ...SELF_TARGETS]
@@ -15,7 +16,7 @@ export function docPath(home, target, day) {
   return join(home, 'self', `${target}.md`)
 }
 
-export function writeDoc(home, target, content, { append = null, day = new Date().toISOString().slice(0, 10) } = {}) {
+export function writeDoc(home, target, content, { append = null, day = localDay() } = {}) {
   if (!DOC_TARGETS.includes(target)) return { ok: false, error: `不认识的 target：${target}（可用：${DOC_TARGETS.join(' / ')}）` }
   const f = docPath(home, target, day)
   mkdirSync(dirname(f), { recursive: true })
@@ -30,7 +31,7 @@ export function writeDoc(home, target, content, { append = null, day = new Date(
   return { ok: true, target, path: f, append: useAppend, chars: text.length }
 }
 
-export function readDoc(home, target, { day = new Date().toISOString().slice(0, 10), days = 1 } = {}) {
+export function readDoc(home, target, { day = localDay(), days = 1 } = {}) {
   if (!DOC_TARGETS.includes(target)) return { ok: false, error: `不认识的 target：${target}` }
   if (days > 1 && ['brief', 'journal', 'private', 'letter'].includes(target)) {
     const dir = dirname(docPath(home, target, day))

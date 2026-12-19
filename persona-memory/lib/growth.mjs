@@ -16,6 +16,7 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { localDay } from './day.mjs'
 
 export const BOUNDS = {
   verbosity: [0.2, 0.85],
@@ -237,7 +238,7 @@ export function autoTick(root, { actor = 'wake', signals = [], at = Date.now() }
   const since = state.lastTickAt
   let wrote = false
   try {
-    const day = new Date(at).toISOString().slice(0, 10)
+    const day = localDay(new Date(at))
     const txt = readFileSync(join(root, 'comms', `${day}.md`), 'utf8')
     for (const line of txt.split('\n')) {
       const m = /^-\s*(\d{2}):(\d{2}):(\d{2})/.exec(line.trim())

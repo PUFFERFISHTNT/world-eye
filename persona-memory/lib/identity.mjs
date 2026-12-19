@@ -21,6 +21,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { localDay } from './day.mjs'
 
 const sha = (s) => createHash('sha256').update(s).digest('hex')
 const short = (s, n = 12) => String(s || '').slice(0, n)
@@ -358,7 +359,7 @@ export function openPromises(root) {
 
 export function voiceLine(root) {
   // 只读最近一份 comms 的行，估今天的平均字数；不跑检索，不花时间
-  const day = new Date().toISOString().slice(0, 10)
+  const day = localDay()
   let text = ''
   try { text = readFileSync(join(root, 'comms', `${day}.md`), 'utf8') } catch { return null }
   const msgs = []
