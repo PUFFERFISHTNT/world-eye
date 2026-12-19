@@ -13,7 +13,7 @@
 | **记忆投影** | 一屏快照：心情 / 长势 / 长期事实 / 手边的事实 / 还没想通的问题 / 最近 / 和这句有关的（按 cue 挑）；每次写完自动刷新 |
 | **记忆大脑** | 事实链聚节点、同前缀分团、分脑区；重要性 + 新鲜度（越重要越醒目、越新越外圈）；召回/写入记激活，图上点亮当前会话用到的记忆 |
 | **心情** | 六通道（火/伤/乐/窘/趣/乏）各带半衰期；冲量与阻尼由词表和劲头算出来，不手填；30 分钟内同触发不重复计分 |
-| **自进化** | 长势（四个表达旋钮在硬边界里每 10 轮缓慢漂移，只认自评/结果/明确指令）＋ 能力舱（可选能力登记与开关）＋ 自我文档（revisions/questions/capabilities） |
+| **自进化** | 长势（四个表达旋钮在硬边界里每 10 轮缓慢漂移，只认自评/结果/明确指令；人格开着时每轮注入按 30 分钟闸自动 tick，上次 tick 后写过记忆/日记/简报算一轮）＋ 能力舱（可选能力登记与开关）＋ 自我文档（revisions/questions/capabilities） |
 | **体检** | 只读自愈评分：悬空引用 / 重复指纹 / 状态类没带键 / 依赖已失效的判断 / 待批积压 |
 
 ## 人格系统：按钮启动
@@ -132,6 +132,7 @@ worldview/claims.jsonl           世界观判断
 node scripts/memory-index.mjs [--days 120] [--no-archive]   # 归档 + 重建索引
 node scripts/semantic-index.mjs [--full] [--check]          # 语义向量索引：增量重建 / 只看状态
 node scripts/fts-index.mjs [--rebuild] [--stats] [--query "词"]  # SQLite FTS5 索引：增量 / 重建 / 查询
+node scripts/growth.mjs [view|cue|tick|init|auto]           # 长势：看 / 手动记一轮 / 初始化 / 自动 tick（可挂 cron）
 node console/server.mjs                                    # 控制台
 ```
 

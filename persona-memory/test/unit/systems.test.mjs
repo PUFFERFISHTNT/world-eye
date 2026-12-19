@@ -13,6 +13,7 @@ import { buildContextSection } from '../../lib/context.mjs'
 import { buildProjection, writeProjection } from '../../lib/project.mjs'
 import { registerPersonaMemoryTools } from '../../tools.mjs'
 import { createConsoleApp } from '../../console/app.mjs'
+import { apply as applyPlugin } from '../../index.js'
 
 const pluginDir = fileURLToPath(new URL('../../', import.meta.url))
 const fresh = async (t) => {
@@ -56,6 +57,63 @@ test('长势（自进化）：10 轮结算，只认三类信号，夸奖不进�
   const r2 = growth.settleBatch({ dials: { ...growth.DEFAULTS }, batch: [{ clean: true, signals: ['praise:x'] }] }, {})
   assert.ok(r2.ignored.includes('praise:x'))
   assert.equal(r2.moved.length, 0)
+})
+
+test('自动长势：maybeAutoTick 时间闸；上次 tick 后写过记忆就算一轮', async (t) => {
+  const { home, store } = await fresh(t)
+  const first = growth.maybeAutoTick(home, { at: Date.now() })
+  assert.equal(first.sketched, false)
+  assert.equal(first.reason, 'first-tick')
+  // 时间闸：刚 tick 过，再进来直接跳
+  const soon = growth.maybeAutoTick(home, { at: Date.now() })
+  assert.equal(soon.sketched, false)
+  assert.equal(soon.reason, 'too-soon')
+  // 把 lastTickAt 往回拨 1 小时：还没产出 → no-output
+  const rewind = (ms) => {
+    const s = growth.loadGrowth(home)
+    growth.saveGrowth(home, { ...s, lastTickAt: Date.now() - ms })
+  }
+  rewind(3600_000)
+  const noOut = growth.maybeAutoTick(home)
+  assert.equal(noOut.reason, 'no-output')
+  assert.equal(growth.loadGrowth(home).turns, 0)
+  // 写一条记忆 = 有产出 → 记一轮干净
+  store.remember({ gist: '自动长势测试：写了一条记忆算产出' })
+  rewind(3600_000)
+  const r = growth.maybeAutoTick(home)
+  assert.equal(r.sketched, true)
+  assert.equal(r.clean, true)
+  const g = growth.loadGrowth(home)
+  assert.equal(g.turns, 1)
+  assert.equal(g.cleanTurns, 1)
+})
+
+test('index.js 注入：人格开着才注入；注入时按 30 分钟闸自动长势（人格没开不乱记）', async (t) => {
+  const { home, store } = await fresh(t)
+  const oldEnv = process.env.PERSONA_MEMORY_HOME
+  process.env.PERSONA_MEMORY_HOME = home
+  t.after(() => { if (oldEnv === undefined) delete process.env.PERSONA_MEMORY_HOME; else process.env.PERSONA_MEMORY_HOME = oldEnv })
+  let textFn = null
+  const ctx = {
+    tools: { register: (d) => d },
+    logger: { info: () => {} },
+    inject: (_names, cb) => cb({
+      effect: (fn) => fn(),
+      systemPrompt: { section: (def) => { textFn = def.text; return def } },
+    }),
+  }
+  applyPlugin(ctx)
+  assert.equal(typeof textFn, 'function')
+  assert.equal(textFn(), '', '人格没启动不注入')
+  assert.equal(growth.loadGrowth(home).lastTickAt || 0, 0, '人格没启动不自动长势')
+  startPersona({ home, pluginDir })
+  assert.ok(textFn().length > 0, '人格启动后才注入')
+  assert.ok(growth.loadGrowth(home).lastTickAt > 0, '第一次注入只记基线')
+  store.remember({ gist: '注入钩子测试：写了一条记忆' })
+  const s = growth.loadGrowth(home)
+  growth.saveGrowth(home, { ...s, lastTickAt: Date.now() - 3600_000 })
+  textFn()
+  assert.equal(growth.loadGrowth(home).turns, 1)
 })
 
 test('人格系统：默认关；按钮启动建模板/登记链/才注入；前缀 hash 稳定，改了人格才变', async (t) => {
