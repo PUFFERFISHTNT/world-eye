@@ -1,7 +1,9 @@
 /**
- * lib/host/owner-explicit.mjs —— 会话 pre-step：主人当场说「短点 / 细点」→ owner_explicit 信号入队
+ * lib/host/owner-explicit.mjs —— 会话 pre-step：主人当场说的话 → owner_explicit / outcome 信号入队
  *
  * 从 persona-memory 0.3.7/0.3.8 镜像过来的那一条（两边同步）。
+ * 2026-12-19 起也认 outcome：主人当场退回/返工（「不对」「还是没修好」）→ outcome:fail，
+ * 当场确认干成（「好了」「可以了」）→ outcome:clean（lib/outcome-auto.mjs）。
  * 宿主里的「user 消息」有三种，不能一视同仁：
  *   · 门房 / QQ 班：整份任务模板（prompts/door-task.md / qq-task.md），主人的原话夹在 --- 之间；
  *     模板里还带着记忆投影（会引用旧话）——只认原话那一段，别去扫整份；
@@ -10,6 +12,7 @@
  * 认出后 queueSignals 进 state/growth-signals.jsonl，下一次自动长势（identity.mjs boot / grow tick）带走。
  */
 import { ownerExplicitSignals, userTextFromMessages } from '../owner-explicit.mjs'
+import { outcomeFeedbackSignals } from '../outcome-auto.mjs'
 import { queueSignals } from '../growth.mjs'
 
 /** 从一条 user 消息的正文里抠出「主人本人说的原话」；抠不出（模板/太长）就不认。 */
@@ -42,9 +45,10 @@ export function attachOwnerExplicit(ctx, { root, say = () => {} } = {}) {
               if (key !== lastKey) {
                 lastKey = key
                 const sigs = ownerExplicitSignals(text)
-                if (sigs.length) {
-                  queueSignals(root, sigs, { src: 'agent/pre-step' })
-                  say(`主人的明确表达要求入队：${sigs.join(', ')}`)
+                const outs = outcomeFeedbackSignals(text)
+                if (sigs.length || outs.length) {
+                  queueSignals(root, [...sigs, ...outs], { src: 'agent/pre-step' })
+                  say(`会话信号入队：${[...sigs, ...outs].join(', ')}`)
                 }
               }
             }
