@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import * as zlib from 'node:zlib'
 import { test } from 'node:test'
 import {
@@ -83,6 +84,16 @@ test('上下文压力：读会话文件最后一条 usage（zstd 流式），mti
   writeFileSync(file, zlib.zstdCompressSync(Buffer.from(plain2)))
   assert.equal(await readContextTokens(file), 777)
   assert.equal(await readContextTokens(join(dir, 'no-such-file')), 0)
+})
+
+test('上下文压力：多帧 zstd（每次追加写一帧）也能读到最后一条 usage', { skip: typeof zlib.zstdCompressSync !== 'function' || spawnSync('zstd', ['--version']).status !== 0 }, async (t) => {
+  const dir = tmp(t)
+  const file = join(dir, 'session.v4.jsonl.zstd')
+  const line = (n) => JSON.stringify({ type: 'assistant/message', data: { usage: { inputTokens: n, cacheReadTokens: 0, cacheWriteTokens: 0 } } })
+  const frame1 = zlib.zstdCompressSync(Buffer.from([JSON.stringify({ type: 'session/created', createdAt: 1 }), line(1111)].join('\n') + '\n'))
+  const frame2 = zlib.zstdCompressSync(Buffer.from([line(2222), line(5555)].join('\n') + '\n'))
+  writeFileSync(file, Buffer.concat([frame1, frame2]))
+  assert.equal(await readContextTokens(file), 5555)
 })
 
 test('上下文压力：lane 识别（门房/QQ/桌面）', () => {

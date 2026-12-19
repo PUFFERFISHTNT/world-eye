@@ -5,9 +5,13 @@
 // （inputTokens + cacheReadTokens + cacheWriteTokens，跟世界之眼 eye_context 同一口径），
 // 把「已用多少 / 上限多少」算成一句短提示，下一次拼 systemPrompt 时附在人格注入末尾。
 //
+// 读会话文件：它是多帧 zstd（每次追加写一帧），Node 的 zstd 解压只解第一帧、读不到后面的
+// usage——所以先用 zstd -dc 命令行一次解全，没有命令行才退回 Node（只拿得到第一帧）。
+//
 // 上限取法：门房读 config.door.handover.softTokens，QQ 读 config.qq.contextLimitTokens，
 // 别的会话用 config.contextPressure.defaultLimitTokens（默认 200k）。
 // 找不到会话文件 / 读不出 usage / 没有阈值都安静返回空串，不卡注入。
+import { spawnSync } from 'node:child_process'
 import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -65,39 +69,47 @@ export function usageTokensFromLine(line) {
 
 const tokenCache = new Map() // file -> { mt, size, tokens }
 
-/** 流式解压会话文件，只留最后一条 usage 行；按 mtime+size 缓存，文件没变不重读。 */
+/** 读会话文件最后一条 usage 行；按 mtime+size 缓存，文件没变不重读。 */
 export async function readContextTokens(file) {
   if (!file) return 0
   let st
   try { st = statSync(file) } catch { return 0 }
   const hit = tokenCache.get(file)
   if (hit && hit.mt === st.mtimeMs && hit.size === st.size) return hit.tokens
-  if (typeof zlib.createZstdDecompress !== 'function') return 0
-  const tokens = await new Promise((resolve) => {
-    let last = 0
-    let buf = ''
-    let done = false
-    const finish = () => { if (!done) { done = true; resolve(last) } }
-    try {
-      const rs = createReadStream(file)
-      const zs = zlib.createZstdDecompress()
-      rs.on('error', finish)
-      zs.on('error', finish)
-      zs.setEncoding('utf8')
-      zs.on('data', (chunk) => {
-        buf += chunk
-        let nl
-        while ((nl = buf.indexOf('\n')) >= 0) {
-          const n = usageTokensFromLine(buf.slice(0, nl))
-          if (n) last = n
-          buf = buf.slice(nl + 1)
-        }
-        if (buf.length > 8 * 1024 * 1024) buf = ''
-      })
-      zs.on('end', finish)
-      rs.pipe(zs)
-    } catch { finish() }
-  })
+  let tokens = 0
+  const cli = spawnSync('zstd', ['-dc', file], { maxBuffer: 1024 * 1024 * 1024, encoding: 'utf8' })
+  if (cli.status === 0 && cli.stdout) {
+    for (const line of cli.stdout.split('\n')) {
+      const n = usageTokensFromLine(line)
+      if (n) tokens = n
+    }
+  } else if (typeof zlib.createZstdDecompress === 'function') {
+    tokens = await new Promise((resolve) => {
+      let last = 0
+      let buf = ''
+      let done = false
+      const finish = () => { if (!done) { done = true; resolve(last) } }
+      try {
+        const rs = createReadStream(file)
+        const zs = zlib.createZstdDecompress()
+        rs.on('error', finish)
+        zs.on('error', finish)
+        zs.setEncoding('utf8')
+        zs.on('data', (chunk) => {
+          buf += chunk
+          let nl
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const n = usageTokensFromLine(buf.slice(0, nl))
+            if (n) last = n
+            buf = buf.slice(nl + 1)
+          }
+          if (buf.length > 8 * 1024 * 1024) buf = ''
+        })
+        zs.on('end', finish)
+        rs.pipe(zs)
+      } catch { finish() }
+    })
+  }
   tokenCache.set(file, { mt: st.mtimeMs, size: st.size, tokens })
   return tokens
 }

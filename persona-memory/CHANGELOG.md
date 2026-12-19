@@ -1,5 +1,13 @@
 # 更新记录
 
+## 0.5.1 — 2026-12-20
+
+修上下文压力在真实会话上读不到数：会话文件是多帧 zstd（每次追加写一帧），Node 的 zstd 解压只解第一帧，
+`readContextTokens` 读到 0、压力提示永远不触发。改为先用 `zstd -dc` 命令行一次解全，没有命令行再退回 Node。
+
+- `lib/context-pressure.mjs`：`readContextTokens` 走 `zstd -dc`（保留 mtime+size 缓存与 Node 兜底）。
+- `test/unit/context-pressure.test.mjs` 补 1 条多帧 zstd 测试（共 8 条）。
+
 ## 0.5.0 — 2026-12-20
 
 上下文压力提示（MemGPT 那条 memory pressure 的本地版）。

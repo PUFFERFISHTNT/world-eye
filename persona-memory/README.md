@@ -52,7 +52,7 @@
   `contextPressure.defaultLimitTokens`（默认 200000）。阈值 `contextPressure.warnAt` 默认 0.70、
   `criticalAt` 默认 0.85；`enabled: false` 可关。
 - 文案：warn 档提醒先把要紧的事写进 `eye_remember` / 日记 / 交接；critical 档说明快到线了、先收尾再继续。
-- 需要 Node 22.15+ 的 zstd 解压（没有该 API 或读不出 usage 时不提示）。
+- 会话文件是多帧 zstd（每次追加写一帧）：读它用 `zstd -dc` 命令行一次解全；没有命令行时退回 Node 22.15+ 的 zstd 解压（只拿得到第一帧）。都没有或读不出 usage 时不提示。
 
 ## 安装
 
