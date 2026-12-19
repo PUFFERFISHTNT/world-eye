@@ -36,7 +36,8 @@ lib/
 console/
   app.mjs               HTTP 路由（不监听，可单测）
   server.mjs            只负责 listen
-  index.html            控制台单页（记忆 / 投影 / 星图 / 自进化 / 人格）
+  starmap-view.js       记忆星图纯渲染（brain / memory / facts / world；无 DOM 依赖，可单测）
+  index.html            控制台单页（总览 / 记忆 / 投影 / 星图 / 自进化 / 人格；跟世界之眼控制台同一套 UI）
 ```
 
 ## 数据流

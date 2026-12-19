@@ -48,10 +48,17 @@ export function createSettingsHandler({
   reachable = (p) => consoleReachable(p),
   pollMs = 120,
   tries = 12,
+  parentPid = process.pid,
 } = {}) {
   const store = createStore({ home, pluginDir })
   const urlOfConsole = () => `http://${CONSOLE_HOST}:${port}`
   const sessionsDir = join(home, ...PERSONA_SESSIONS_DIR)
+  /* 控制台随 DSH 一起开关（2026-12-19 主人：「能正常启动使用在 DSH 打开的时候，关闭一起关闭，
+     不要出现命令行弹窗」）：宿主的设置接口挂上时拉起一次；属主子进程记在 ownedChild 里，
+     插件 dispose 时 stopConsole 收掉。不 detached（Windows 不弹控制台窗、跟着宿主进程组），
+     windowsHide:true 再兜一层；子进程自己也会看 PERSONA_MEMORY_PARENT_PID，宿主硬退出也能跟着走。 */
+  let ownedChild = null
+  let starting = null
   const labelOf = () => personaLabelFrom({
     cfg: readConfig(home),
     loadPrompt: (n) => (n === 'persona-core.md' ? personaCard({ home, pluginDir }) : ''),
@@ -94,24 +101,53 @@ export function createSettingsHandler({
     }
   }
 
+  const spawnConsole = () => {
+    const child = spawnFn(process.execPath, [join(pluginDir, 'console', 'server.mjs')], {
+      detached: false,
+      stdio: 'ignore',
+      windowsHide: true,
+      env: {
+        ...process.env,
+        PERSONA_MEMORY_HOME: home,
+        PERSONA_MEMORY_PORT: String(port),
+        PERSONA_MEMORY_PARENT_PID: String(parentPid),
+      },
+    })
+    ownedChild = child
+    child?.unref?.()
+    return child
+  }
+
   const startConsole = async () => {
     const url = urlOfConsole()
     if (await reachable(port)) return { ok: true, running: true, started: false, url }
+    if (starting) return starting
+    starting = (async () => {
+      try {
+        spawnConsole()
+      } catch (e) {
+        return { ok: false, running: false, started: false, url, error: `控制台没起来：${e?.message || e}` }
+      }
+      for (let i = 0; i < tries; i += 1) {
+        await new Promise((r) => setTimeout(r, pollMs))
+        if (await reachable(port)) return { ok: true, running: true, started: true, url }
+      }
+      return { ok: false, running: false, started: true, url, error: '控制台进程起了，但 1.5 秒内没应端口' }
+    })()
     try {
-      const child = spawnFn(process.execPath, [join(pluginDir, 'console', 'server.mjs')], {
-        detached: true,
-        stdio: 'ignore',
-        env: { ...process.env, PERSONA_MEMORY_HOME: home, PERSONA_MEMORY_PORT: String(port) },
-      })
-      child?.unref?.()
-    } catch (e) {
-      return { ok: false, running: false, started: false, url, error: `控制台没起来：${e?.message || e}` }
+      return await starting
+    } finally {
+      starting = null
     }
-    for (let i = 0; i < tries; i += 1) {
-      await new Promise((r) => setTimeout(r, pollMs))
-      if (await reachable(port)) return { ok: true, running: true, started: true, url }
-    }
-    return { ok: false, running: false, started: true, url, error: '控制台进程起了，但 1.5 秒内没应端口' }
+  }
+
+  /* 宿主退出/插件卸载时关掉自己拉起的那个控制台；不是自己起的（已有别人在跑）就不动。 */
+  const stopConsole = () => {
+    const child = ownedChild
+    ownedChild = null
+    if (!child) return { ok: true, stopped: false }
+    try { child.kill?.('SIGTERM') } catch { /* 进程已经不在就算了 */ }
+    return { ok: true, stopped: true }
   }
 
   const handle = async (req, res, url) => {
@@ -163,11 +199,11 @@ export function createSettingsHandler({
     }
   }
 
-  return { handle, state, startConsole }
+  return { handle, state, startConsole, stopConsole }
 }
 
 /** 把 /api/persona-memory/* 挂到宿主 webServer（照 dsh-world-eye 的挂法）。挂上了返回 true。 */
-export function mountSettingsRoutes(cx, { home, pluginDir, say, port } = {}) {
+export function mountSettingsRoutes(cx, { home, pluginDir, say, port, autoStart = false, spawnFn, reachable, pollMs, tries, parentPid } = {}) {
   let ws = null
   try { ws = cx?.webServer } catch { ws = null }
   if (!ws?.register) { try { ws = cx?.get?.('webServer') } catch { ws = null } }
@@ -175,7 +211,7 @@ export function mountSettingsRoutes(cx, { home, pluginDir, say, port } = {}) {
     if (say) say('没有 webServer —— 设置页接口没挂（工具和注入照常）')
     return false
   }
-  const { handle } = createSettingsHandler({ home, pluginDir, port })
+  const { handle, startConsole, stopConsole } = createSettingsHandler({ home, pluginDir, port, spawnFn, reachable, pollMs, tries, parentPid })
   const authorize = (req, res) => {
     res.setHeader('cache-control', 'no-store')
     const connection = cx.connection
@@ -203,6 +239,14 @@ export function mountSettingsRoutes(cx, { home, pluginDir, say, port } = {}) {
   })
   if (typeof cx.effect === 'function') cx.effect(register, 'persona-memory: /api/persona-memory 路由')
   else register()
+  /* DSH 打开时把控制台一起拉起来；DSH 关闭（插件 dispose）时一起关掉。 */
+  if (autoStart) {
+    startConsole()
+      .then((r) => { if (say) say(r?.ok ? `控制台${r.started ? '已拉起' : '已在跑'}：${r.url}` : `控制台没起来：${r?.error || '未知原因'}`) })
+      .catch(() => { /* 控制台起不来不影响设置接口和注入 */ })
+    if (typeof cx.effect === 'function') cx.effect(() => () => { try { stopConsole() } catch { /* ignore */ } }, 'persona-memory: 控制台随 DSH 关闭')
+    else process.once('exit', () => { try { stopConsole() } catch { /* ignore */ } })
+  }
   if (say) say('设置页接口已挂：/api/persona-memory/*')
   return true
 }

@@ -173,9 +173,12 @@ test('设置接口：打开控制台——已在跑就只给地址；没跑就�
   assert.ok(spawned)
   assert.equal(spawned.cmd, process.execPath)
   assert.equal(spawned.args[0], join(pluginDir, 'console', 'server.mjs'))
-  assert.equal(spawned.opts.detached, true)
+  // 2026-12-19 主人：「关闭一起关闭，不要出现命令行弹窗」—— 不 detached、隐藏控制台窗口、带宿主 pid
+  assert.equal(spawned.opts.detached, false)
+  assert.equal(spawned.opts.windowsHide, true)
   assert.equal(spawned.opts.env.PERSONA_MEMORY_HOME, home)
   assert.equal(spawned.opts.env.PERSONA_MEMORY_PORT, '18795')
+  assert.equal(spawned.opts.env.PERSONA_MEMORY_PARENT_PID, String(process.pid))
 
   // 没跑且端口一直不回：报错但不是子进程失败
   const never = createSettingsHandler({

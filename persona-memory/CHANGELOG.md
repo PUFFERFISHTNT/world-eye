@@ -1,5 +1,37 @@
 # 更新记录
 
+## 0.4.1 — 2026-12-19
+
+控制台重做（跟世界之眼控制台同一套 UI）+ 修星图 + embedding 配置指南 + 控制台随 DSH 启停。
+
+- **控制台新 UI**（`console/index.html`，照世界之眼 `console/style.css` 的侧栏 / 配色 / 卡片 / 字体）：
+  左侧导航（总览 / 记忆 / 记忆投影 / 记忆星图 / 自进化 / 人格）+ 底部状态条；新增「总览」页
+  （热记忆 / 长期事实 / 人格 / 心情 / 长势 / 体检六张卡 + 最近记忆 + 注入前缀）。
+  记忆页改成搜索栏 + 卡片网格 + 详情弹窗；投影页支持带 cue 重新生成；自进化页有长势旋钮条、
+  能力舱开关、待批层审批、embedding 模型配置指南；人格页有默认配置、会话人格按钮开关、文件编辑。
+- **记忆星图**（`console/starmap-view.js`，纯函数可单测）：四种模式（大脑 / 记忆 / 事实链 / 世界观）
+  不再产出 NaN/undefined；空库画提示字不画空 SVG；脏数据/悬空边/自环边跳过；
+  修掉点节点时 `setPointerCapture` 把 click 目标变成 svg 导致点不中点的问题（改在 pointerup 用按下时记下的节点）；
+  大脑节点（id 是 factKey）不再错跳 `/api/memory/<factKey>`，改成展示版本链 + 激活次数；
+  世界观/书节点直接用本地节点信息；缩放/重置视角不再重新拉数据。新增 `test/unit/console-starmap.test.mjs`。
+- **embedding 模型（可选）说明与配置指南**：默认 BM25 不需要任何模型；只有开能力舱
+  `semantic-recall` 才需要本地 Ollama + `qwen3-embedding:0.6b`。控制台「自进化」页内嵌
+  「embedding 模型（语义召回 · 可选）」面板：状态（Ollama 连通 / 模型是否拉取 / 向量索引条数与新度）、
+  五步操作（装 Ollama → `ollama pull qwen3-embedding:0.6b` → 改地址/模型 → `node scripts/semantic-index.mjs`
+  → 开能力开关）、地址/模型/超时表单（写 `config.json` 的 `embedding` 段）。
+  新接口 `GET /api/embedding/status`、`POST /api/embedding`（校验 http/https 地址与超时范围）。
+  `POST /api/projection` 现在收 `{cue}`。
+- **控制台随 DSH 启停**（主人 2026-12-19：「能正常启动使用在 DSH 打开的时候，关闭一起关闭，不要出现命令行弹窗」）：
+  `lib/settings-api.mjs` 在 `autoStart` 挂载时自动拉起一次控制台（端口已有就不重复起），
+  子进程不 detached、`stdio:'ignore'`、`windowsHide:true`（不弹命令行窗口），带
+  `PERSONA_MEMORY_PARENT_PID` 给控制台；插件 `ctx.effect` dispose 时 `stopConsole()` 关掉自己拉起的子进程；
+  `console/server.mjs` 每 1.5 秒（`PERSONA_MEMORY_PARENT_CHECK_MS` 可调）检查宿主还在不在，
+  宿主硬退出也会自己退。手动 `node console/server.mjs` 没有该环境变量，行为不变。
+  新 `test/unit/console-lifecycle.test.mjs`。
+- **私人文件回归测试**：`test/unit/private-files.test.mjs` 钉住 `prompts/persona-core.md` 私人覆盖优先、
+  更新插件换掉出厂默认不影响私人人格卡、`self/` 已改文件不被模板覆盖、`config.json` / `memory/` 都在
+  私人数据目录（默认账号为空字符串）。README 补「私人文件」与 embedding 指南。
+
 ## 0.4.0 — 2026-12-19
 
 补上 DSH 设置页 + 会话旁的启用按钮（主人 11:10：「这个记忆插件控制台和设置页面没看到啊」
