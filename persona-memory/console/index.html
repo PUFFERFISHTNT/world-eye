@@ -353,7 +353,7 @@ async function loadEvo() {
   $('#evogrowth').innerHTML = `
     <div class="row" style="margin-bottom:6px"><b>长势 · ${esc(g.stageLabel || g.stage || '—')}</b><span class="hint">#${g.turns || 0} 轮 · 每 10 轮结算</span></div>
     <div class="row">${dialRow}</div>
-    <div class="hint" style="margin-top:6px">${esc(g.line || '')}${g.lastSettle?.moved?.length ? ' · 刚调过：' + esc(g.lastSettle.moved.join('；')) : ''}</div>`
+    <div class="hint" style="margin-top:6px">${esc(g.line || '')}${g.lastSettle?.moved?.length ? ' · 刚调过：' + esc(g.lastSettle.moved.join('；')) : ''}${g.pendingSignals ? ` · 队列里自评 ${g.pendingSignals} 条（下次自动长势带走）` : ''}</div>`
   const ctx = o.context || {}
   $('#evoctx').innerHTML = `
     <div class="kv">
