@@ -10,6 +10,7 @@ import { localDay } from '../../lib/day.mjs'
 import { writeDoc } from '../../lib/docs.mjs'
 import { readMood, feelMood } from '../../lib/mood-store.mjs'
 import * as growth from '../../lib/growth.mjs'
+import { ownerExplicitSignals } from '../../lib/owner-explicit.mjs'
 import * as caps from '../../lib/capabilities.mjs'
 import * as neuron from '../../lib/neuron.mjs'
 import { personaStatus, startPersona, stopPersona, personaCard, SELF_FILES } from '../../lib/persona.mjs'
@@ -377,4 +378,66 @@ test('工具注册：16 个 eye_* 工具挂上，参数根都是 object/addition
   assert.ok(st.health && typeof st.health.score === 'number')
   const per = await run('eye_persona', { action: 'start' })
   assert.equal(per.enabled, true)
+})
+
+test('主人明确的表达要求：只认在说我说话方式的小句（短 / 细），别的不算', async () => {
+  const sig = ownerExplicitSignals
+  assert.deepEqual(sig('以后短点'), ['owner_explicit:short'])
+  assert.deepEqual(sig('以后说话短一点'), ['owner_explicit:short'])
+  assert.deepEqual(sig('你写得太长了。'), ['owner_explicit:short'])
+  assert.deepEqual(sig('你这条回复太长了'), ['owner_explicit:short'])
+  assert.deepEqual(sig('不用写那么长'), ['owner_explicit:short'])
+  assert.deepEqual(sig('少说点'), ['owner_explicit:short'])
+  assert.deepEqual(sig('可以再细一点'), ['owner_explicit:detail'])
+  assert.deepEqual(sig('下次说详细点'), ['owner_explicit:detail'])
+  assert.deepEqual(sig('展开说说'), ['owner_explicit:detail'])
+  assert.deepEqual(sig('多讲点'), ['owner_explicit:detail'])
+  for (const no of ['这个视频太长了', '这篇文章很详细', '你好棒', '会不会太长了', '刚才那个视频是不是太长了',
+    '帮我写个详细点的计划', '这本书的插曲很细', '你回复评论少一点机械化用语', '不要写细节', '']) {
+    assert.deepEqual(sig(no), [], no)
+  }
+})
+
+test('index.js pre-step：主人当场说「以后短点」→ owner_explicit 入队，自动长势记轮带走', async (t) => {
+  const { home, store } = await fresh(t)
+  const oldEnv = process.env.PERSONA_MEMORY_HOME
+  process.env.PERSONA_MEMORY_HOME = home
+  t.after(() => { if (oldEnv === undefined) delete process.env.PERSONA_MEMORY_HOME; else process.env.PERSONA_MEMORY_HOME = oldEnv })
+  let textFn = null
+  let preStep = null
+  const ctx = {
+    tools: { register: (d) => d },
+    logger: { info: () => {} },
+    inject: (_names, cb) => cb({
+      effect: (fn) => fn(),
+      systemPrompt: { section: (def) => { textFn = def.text; return def } },
+      on: (evt, fn) => { if (evt === 'agent/pre-step') preStep = fn; return () => {} },
+    }),
+  }
+  applyPlugin(ctx)
+  assert.equal(typeof preStep, 'function')
+  const msg = (text) => ({ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] })
+  // 人格没启动：不收
+  await preStep({ messages: [msg('以后短点')], turn: 1 }, () => {})
+  assert.equal(growth.pendingSignals(home).length, 0, '人格没启动不收')
+  startPersona({ home, pluginDir })
+  textFn() // 第一次注入：记基线
+  assert.equal(growth.loadGrowth(home).lastTickAt > 0, true)
+  await preStep({ messages: [msg('以后短点')], turn: 2 }, () => {})
+  assert.deepEqual(growth.pendingSignals(home).map((x) => x.sig), ['owner_explicit:short'])
+  // 同一 turn 的同一段话重入（pre-step 多步回调）不重复入队
+  await preStep({ messages: [msg('以后短点')], turn: 2 }, () => {})
+  assert.equal(growth.pendingSignals(home).length, 1)
+  // 不是主人亲口（source.kind 不是 user）不认
+  await preStep({ messages: [{ role: 'user', source: { kind: 'tool' }, content: [{ type: 'text', text: '可以再细一点' }] }], turn: 3 }, () => {})
+  assert.equal(growth.pendingSignals(home).length, 1)
+  // 自动长势记轮：写记忆算产出，把队里的 owner_explicit 带进这一批、清空队列
+  const s = growth.loadGrowth(home)
+  growth.saveGrowth(home, { ...s, lastTickAt: Date.now() - 3600_000 })
+  store.remember({ gist: 'pre-step 信号测试：写一条记忆算产出' })
+  textFn()
+  const g = growth.loadGrowth(home)
+  assert.equal(g.turns, 1)
+  assert.deepEqual(g.batch[0].signals, ['owner_explicit:short'])
+  assert.equal(growth.pendingSignals(home).length, 0)
 })

@@ -1,5 +1,22 @@
 # 更新记录
 
+## 0.3.7 — 2026-12-19
+
+主人明确的表达要求从会话里自动认成 owner_explicit 信号：这三类信号里的 owner_explicit
+以前只能手动 `eye_growth tick` 传；现在主人当场说「以后短点」「可以再细一点」也算。
+
+- 新 `lib/owner-explicit.mjs`：`userTextFromMessages`（只认 `role=user` 且 `source.kind=user`
+  的正文）/ `ownerExplicitSignals`（按标点切小句，只认在说我说话方式的小句：
+  `owner_explicit:short` / `owner_explicit:detail`。说的是视频 / 文章 / 书等别的对象、
+  疑问假设、夸奖批评都不算）。
+- `index.js`：在 `systemPrompt` 注入的 effect 里挂 `agent/pre-step` 钩子——人格开着 +
+  能力舱 `growth-dials` 开着时看新来的那条 user 消息，认到就 `queueSignals` 入队
+  （`src=agent/pre-step`）；同一 turn 的同一段话不重复入队。下一次自动长势记轮时一起带走。
+  宿主没有这个事件（或没有 `ctx.on`）就安静跳过，不影响人格注入。
+- `eye_growth` 的工具说明补一句「主人当场说的会从会话里自动认」。
+- 单测 35 → 37：识别的正反例（「这个视频太长了」不算）；pre-step 入队 → 自动长势带走并清空队列；
+  人格没启动不收、非 owner 来源不认、同 turn 重入不重复入队。
+
 ## 0.3.6 — 2026-12-19
 
 「今天」统一按本机时区算：几处默认值原先把 `toISOString().slice(0,10)`（UTC 日期）当今天，

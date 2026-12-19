@@ -24,7 +24,8 @@ import { fileURLToPath } from 'node:url'
 import { createStore } from './lib/store.mjs'
 import { personaState } from './lib/persona.mjs'
 import { buildContextSection } from './lib/context.mjs'
-import { maybeAutoTick } from './lib/growth.mjs'
+import { maybeAutoTick, queueSignals } from './lib/growth.mjs'
+import { ownerExplicitSignals, userTextFromMessages } from './lib/owner-explicit.mjs'
 import { writeProjection } from './lib/project.mjs'
 import * as caps from './lib/capabilities.mjs'
 import { registerPersonaMemoryTools } from './tools.mjs'
@@ -72,6 +73,37 @@ export function apply(ctx) {
             return buildContextSection({ home, pluginDir }).text
           },
         }), 'persona-memory.personaPrompt')
+
+        /* 主人的明确表达要求（「以后短点」「可以再细一点」）→ owner_explicit 信号入队。
+         * 走宿主的 agent/pre-step：只看新来的 direct user 消息（role=user + source.kind=user）；
+         * 人格开着 + 能力舱 growth-dials 开着才收；同一 turn 的同一段话只认一次。
+         * 认出后写进 state/growth-signals.jsonl，下一次自动长势记轮时一起带走。
+         * 钩子不在（宿主没这个事件）就安静跳过，不卡人格注入。 */
+        if (typeof sctx.on === 'function') {
+          sctx.effect(() => {
+            let lastKey = ''
+            const off = sctx.on('agent/pre-step', async (evt, next) => {
+              try {
+                const text = userTextFromMessages(evt?.messages)
+                if (text) {
+                  const key = `${evt?.turn ?? '-'}::${text.slice(0, 200)}`
+                  if (key !== lastKey) {
+                    lastKey = key
+                    if (personaState(home).enabled && caps.on('growth-dials', home)) {
+                      const sigs = ownerExplicitSignals(text)
+                      if (sigs.length) {
+                        queueSignals(home, sigs, { src: 'agent/pre-step' })
+                        say(`主人的明确表达要求入队：${sigs.join(', ')}`)
+                      }
+                    }
+                  }
+                }
+              } catch { /* 认信号出错不影响这一步继续 */ }
+              return typeof next === 'function' ? next() : undefined
+            })
+            return () => { try { off?.() } catch { /* 卸不掉也不影响别的 */ } }
+          }, 'persona-memory.ownerSignals')
+        }
       })
     }
   } catch (e) { say(`systemPrompt 注入没挂上：${e?.message || e}`) }
