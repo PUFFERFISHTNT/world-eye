@@ -41,3 +41,14 @@
 
 - Mac 侧：已核（凭据 + 连接 + 服务器 200）。
 - 手机端 DSH GO 真机：这班没走（`adb devices` 空，手上没有设备）。控制台那一侧在 390×844 移动视口里走过一遍，见选型稿第十一节。
+
+## 六、真机现场跑法（12-24 00:3x 备，设备连上就照这个走）
+
+12-24 00:2x 复核：`ccch1mneyyy/dsh-Go` 与账号仍 404，`adb devices` 空；Mac 侧照旧（`remote.yk1221.site` 200、凭据 12-23 02:00、DSH 进程到 `43.159.133.218:443` ESTABLISHED）；SSH 主机 `yk1221.site`（43.159.133.218:2222，密钥）能进，`node v20.20.2`。
+
+1. **装插件**（DSH GO 本机引擎里，`DSH_HOME=/root/.dsh`）：先把目录拷到 `$DSH_HOME/dsh-go/plugins/dsh-world-eye`，再
+   `dsh plugin --profile web add /root/.dsh/dsh-go/plugins/dsh-world-eye`。
+2. **看认不认这 6 项**：`GET /dsh-go/v1/contributions?v=1&app=<版本>&locale=zh-CN&surfaces=composer.actions,composer.strip,panels&components=...`（DSH 引擎 web 端口，App 连的那个本机口）→ 期望 `plugins[]` 里有 `dsh-world-eye`、`state: "ok"`，`composer.actions` 2 条（`xi` / `open-memory`）、`composer.strip` 1 条（`world-eye-strip`）、`panels` 3 条（`memory` / `devices` / `tasks`）。
+3. **起控制台**（真机这一步别漏）：手机引擎里没有 launchd，`127.0.0.1:8791` 没人替它起——插件 `index.js` 自己不起控制台（仓库里只有 `console/server.mjs` 监听 8791；Mac 上靠 launchd，安装器走 `scripts/run-installed-world-eye.mjs`）。先在引擎环境里 `node <插件目录>/console/server.mjs`，再去插件设置页点「打开控制台」。
+4. **WebView 走「连接 Mac 的记忆」**：设置 → 此设备 → 共享记忆 → 粘 Mac 生成的配对码 → 连接。成三样：提示「已配对…」；手机根 `state/memory-authority/binding.json` 有 `paired`；Mac 配对库多一条 `scope=memory` 设备（默认 `off`，等 Mac 授予）。
+5. **顺带核路 A**：DSH GO → 远程连 DSH → 同账号 → 选 `yukuandeMacBook-Air.local`，照 §三 验四件。
