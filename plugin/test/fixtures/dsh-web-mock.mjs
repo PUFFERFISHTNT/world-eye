@@ -6,7 +6,7 @@ const port = Number(args[args.indexOf('--port') + 1])
 const token = 'keepalive-fixture-token'
 if (process.env.WE_TEST_DSH_CWD) writeFileSync(process.env.WE_TEST_DSH_CWD, process.cwd())
 const server = createServer((req, res) => {
-  appendFileSync(process.env.WE_TEST_DSH_REQUESTS, 'probe\n')
+  appendFileSync(process.env.WE_TEST_DSH_REQUESTS, req.headers.cookie ? 'probe:cookie\n' : 'probe\n')
   res.writeHead(302, {
     location: '/',
     'set-cookie': 'dsh-auth-test=fixture; HttpOnly; SameSite=Strict',

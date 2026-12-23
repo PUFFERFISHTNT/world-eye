@@ -62,3 +62,15 @@
 - **卡 3（网络）**：手机没局域网也没互联网（wifi 未连、无默认网络、移动数据关）。配对码的 base 必须是私网 IPv4（`pairedLanEndpoint`），`127.0.0.1`（adb reverse）不算 → 够不着 Mac 的 192.168.0.107。
 - **路 A**：DSH Go → 切换主机 → 连接电脑或服务器 → 远程主机 →「在浏览器中登录」红字「没能连上远程主机」→ 手机没网。
 - **下一步**：手机连 Wi-Fi（与 Mac 同网）后再走 WebView 配对 + 路 A；或先修 8796 崩溃循环。
+
+## 八、8796 崩溃循环根因与修复（12-24 03:0x–03:4x 门房班）
+
+- **根因**：8796 的 supervisor（`scripts/dsh-web-lan.mjs`）每 15 秒用 launch token 再验一次登录（`keepDshWebLoginAlive`）。每次带 `?token=` 的请求都是全新 nonce → DSH 在 `$DSH_HOME/.credentials.yaml` 的 `host-authentication-token/device-credentials-…` 这条记录里各记一条指纹；账本只按 30 天过期、不删旧 → 涨到 28,659 条 / 5.79MB。DSH 每改一次 credentials 都要整份解析重写这份 YAML（实测 ~10s），超过 `verifyLogin` 的 5s 超时 → 判 `PAIRING_HOST_OFF` → launchd 60 秒后再来。
+- **修前现场**：`.credentials.yaml` 5,790,445 字节 / 143,322 行；`device-credentials-9e6cff…` 一条记录 28,659 条指纹，directory 全是 `http:47865`，全部未过期（2027-01-12 ~ 01-22），revoked 0。
+- **修**：
+  1. 清账本：把 `$DSH_HOME/.credentials.yaml` 里 `host-authentication-token/device-credentials-…` 的 `credentials` 清空（5.79MB → 1.3KB；备份 `/tmp/credentials-8796-backup.yaml`）。
+  2. 改 `scripts/dsh-web-lan.mjs`：`verifyLogin` 返回 `{ ok, cookie }` 并接受上一张 cookie；supervisor 第一次登录拿到的 `dsh-auth-…` cookie 交给 keepalive，之后每次带 token+cookie 走 renewal（同一 nonce → 同一指纹，原地续期，不再新增）。`test/unit/dsh-web.test.mjs` 钉住「第一条无 cookie、之后每条都带 cookie」，mock 记 cookie 有无；10/10 过。
+  3. 同步安装版 `world-eye-dsh-u2gyRI/profiles/world-eye/node_modules/dsh-world-eye/scripts/dsh-web-lan.mjs`。
+- **验**：`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yukuan.world-eye-installed-pairing.plist` 后 2 分 20 秒：PID 不变、0% CPU、err 日志仍 7313 行；`/api/summary` 200；带 `x-world-eye-local-pairing: 1` 的 `/api/local-pairing` → `online:true relay:online memoryOwner:true memoryBound:true addresses:[192.168.0.107]`；`POST {"action":"memory-invite"}` 出配对码（base `https://192.168.0.107:47866`）；`.credentials.yaml` 稳定 1,529 字节、账本 1 条。
+- **还差**：手机无网（wifi_on=1 但没连、无默认路由）。手机扫得到 TP49FEFD46（-19dBm）但没存过；Mac 的 Wi-Fi（en0）没连（走有线 192.168.0.107）。要主人给 Wi-Fi 密码或开热点；不擅自开手机移动数据。
+- **手机 8791 控制台**：还在跑；`/api/win`、`/api/config`、`/api/summary`、带本机 header 的 `/api/local-pairing` 都秒回；`/api/device-settings` 需 `x-world-eye-local-settings: 1`。上一班说「点设置卡死」在接口层复现不出来。

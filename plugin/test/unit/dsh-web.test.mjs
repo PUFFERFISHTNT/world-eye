@@ -114,8 +114,12 @@ test('managed DSH starts in a separate workspace, keeps its authentication alive
     if (count >= 2 || child.exitCode !== null || child.signalCode !== null) break
     await delay(100)
   }
-  const count = existsSync(requests) ? readFileSync(requests, 'utf8').trim().split('\n').filter(Boolean).length : 0
+  const lines = existsSync(requests) ? readFileSync(requests, 'utf8').trim().split('\n').filter(Boolean) : []
+  const count = lines.length
   assert.ok(count >= 2, `expected startup and recurring probes; saw ${count}; supervisor output: ${output}`)
+  assert.equal(lines[0], 'probe')
+  assert.ok(lines.slice(1).every(line => line === 'probe:cookie'),
+    `expected recurring probes to renew the issued login cookie; saw ${lines.join(', ')}`)
   assert.equal(readFileSync(cwd, 'utf8'), realpathSync(join(dshHome, 'workspace')))
   assert.ok(readDshWeb({ path: state }))
   assert.equal(output.includes('keepalive-fixture-token'), false)

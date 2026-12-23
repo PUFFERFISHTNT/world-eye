@@ -65,23 +65,35 @@ function settings(argv) {
   ] }
 }
 
-async function verifyLogin(address, certificate) {
+// A login probe that carries the cookie from an earlier exchange renews that
+// login; a bare launch token mints a fresh credential fingerprint every time,
+// and DSH's login journal would keep every one of them alive for its max age.
+function loginCookieSet(headers) {
+  const values = typeof headers.getSetCookie === 'function'
+    ? headers.getSetCookie()
+    : Array.isArray(headers['set-cookie']) ? headers['set-cookie'] : []
+  const value = values.find((item) => item.startsWith('dsh-auth-'))
+  return value === undefined ? undefined : value.split(';', 1)[0]
+}
+
+async function verifyLogin(address, certificate, previousCookie) {
   const url = new URL('/', address.baseUrl)
   url.searchParams.set('token', address.token)
   const timeout = AbortSignal.timeout(5000)
+  const headers = previousCookie === undefined ? undefined : { cookie: previousCookie }
   if (!certificate) {
-    const response = await fetch(url, { redirect: 'manual', signal: timeout })
-    const cookie = response.headers.getSetCookie().some((value) => value.startsWith('dsh-auth-'))
+    const response = await fetch(url, { redirect: 'manual', signal: timeout, ...(headers ? { headers } : {}) })
+    const granted = loginCookieSet(response.headers)
     await response.body?.cancel()
-    return [302, 303].includes(response.status) && cookie
+    return { ok: [302, 303].includes(response.status) && Boolean(granted), cookie: granted ?? previousCookie }
   }
   return new Promise((resolve, reject) => {
     // The explicitly supplied certificate is the trust root for this probe.
     // Standard TLS validation runs before sending the launch token.
-    const req = httpsRequest(url, { ca: certificate, signal: timeout, agent: false }, (response) => {
-      const cookie = response.headers['set-cookie']?.some((value) => value.startsWith('dsh-auth-'))
+    const req = httpsRequest(url, { ca: certificate, signal: timeout, agent: false, ...(headers ? { headers } : {}) }, (response) => {
+      const granted = loginCookieSet(response.headers)
       response.resume()
-      resolve([302, 303].includes(response.statusCode) && cookie)
+      resolve({ ok: [302, 303].includes(response.statusCode) && Boolean(granted), cookie: granted ?? previousCookie })
     })
     req.once('error', reject)
     req.end()
@@ -154,12 +166,17 @@ function supervise(argv, { attached = false } = {}) {
     if (address?.host !== config.host || address.port !== config.port || address.baseUrl !== config.baseUrl) return
     checking = true
     try {
-      const authenticated = await verifyLogin(address, config.certificate)
+      const login = await verifyLogin(address, config.certificate)
       if (stopping || child.exitCode !== null || child.signalCode !== null) return
-      if (!authenticated) throw new Error('DSH web login failed')
+      if (!login.ok) throw new Error('DSH web login failed')
       writeDshWeb({ ...address, pid: child.pid, at: Date.now(), profile: config.profile })
       ready = true
-      stopKeepalive = keepDshWebLoginAlive(verifyLogin, address, config.certificate)
+      let cookie = login.cookie
+      stopKeepalive = keepDshWebLoginAlive(async (probeAddress, probeCertificate) => {
+        const probe = await verifyLogin(probeAddress, probeCertificate, cookie)
+        if (probe.cookie !== undefined) cookie = probe.cookie
+        return probe.ok
+      }, address, config.certificate)
       clearTimeout(startup)
       relay({ ready: true, baseUrl: address.baseUrl, pid: child.pid })
     } catch {
