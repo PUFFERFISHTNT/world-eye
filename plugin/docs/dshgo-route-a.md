@@ -1,0 +1,43 @@
+# DSH GO 远程连 Mac 宿主（路 A）使用说明
+
+2026-12-23 23:3x · 门房班
+
+路 A 是「手机上的 DSH GO 当客户端，远程连到 Mac 上正在跑的 DSH」。手机看到的就是 Mac 那份 DSH：人格、记忆、工具、会话全是同一份，**不需要同步**。
+路 B 是「手机本机引擎（离线独立跑）」，才需要配对记忆 + 人格包按版本/指纹拉取（见 `local-memory-authority.md` 与选型稿第九节）。
+
+## 一、Mac 侧（2026-12-23 23:0x 已核，本机就绪）
+
+- DSH 桌面应用开着远程访问（DeepSeek Harness Remote），账号 `xi@yk1221.site`，服务器 `https://remote.yk1221.site`。
+- 本机凭据：`~/.dsh/ds-harness-remote/servers/51e82f5ff48bc97146aea901/host/server-credentials.json`
+  （deviceId `01a20c7b-b8e6-7929-9a10-c89f30d7868a`，设备名 `yukuandeMacBook-Air.local`，2026-12-23 02:00 刷新过）。
+- 现场核对：DSH 进程有一条到 `43.159.133.218:443` 的 ESTABLISHED 连接；`https://remote.yk1221.site/` 返回 200（页面标题「DeepSeek Harness Remote — 随时随地继续你的工作」）；域名解析到 `43.159.133.218`（自有 VPS）。
+- 另一条 host 记录 `c1ae884a5a50f70e51ba61b3`（设备名 `Mac.lan`，11-24，没有 server-credentials）是同网那条旧记录，不影响。
+- 另有一条 SSH 主机在 `~/.dsh/dsh-ssh.json`（`yk1221.site`，`43.159.133.218:2222`，密钥登录）——DSH GO 的「SSH」方式走它。
+
+## 二、手机侧（DSH GO）
+
+1. 手机装 DSH GO，打开。
+2. 选「远程连电脑/服务器上的 DSH」（DSH GO 的两种用法之一；另一种是手机本机引擎）。
+3. 登录同一个 DSH Remote 账号 `xi@yk1221.site`；服务器默认 `remote.yk1221.site`，自建可在登录页换中转地址。
+4. 设备列表里选 `yukuandeMacBook-Air.local`，打开它的会话。
+
+> 入口的菜单名以真机为准：DSH GO 仓库 12-23 仍 404，这班没拿到它最新的 UI 文案；上面第 2 步照它 12-19 README 的「两种用法」写的。
+
+## 三、真机上验什么
+
+- 进到的是 Mac 的会话列表（门房 / 出海 / QQ 班都在）。
+- 世界之眼的工具在：`eye_recall` 查的是 Mac 的记忆，`eye_world action=status` 是 Mac 的小屋。
+- 手机上问「你现在在哪」，回的是 Mac 的现场，不是手机本机的。
+- 手机退出或断网：Mac 上的会话照跑，回来还能接上。
+
+## 四、边界
+
+- 路 A 手机是纯客户端，不在手机上落数据；不装世界之眼插件也能用（要 `dshGo` 原生面板才装插件）。
+- Mac 睡眠 / 关机 / 断网 → 手机连不上；跨网走 `remote.yk1221.site` 中转（自有 VPS）。
+- 权限就是 Mac 那份 DSH 的权限；手机上说的话记在 Mac 的会话里。
+- 和路 B 的分工：路 A 在线用 Mac 的脑子；路 B 手机本机引擎离线跑，记忆按公开摘要、人格按版本 + 指纹从 Mac 拉。
+
+## 五、实测状态
+
+- Mac 侧：已核（凭据 + 连接 + 服务器 200）。
+- 手机端 DSH GO 真机：这班没走（`adb devices` 空，手上没有设备）。控制台那一侧在 390×844 移动视口里走过一遍，见选型稿第十一节。
