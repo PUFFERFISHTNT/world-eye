@@ -4,6 +4,7 @@ import { startSteer } from './lib/host/steer.mjs'
 import { registerTideReply, registerTideWait, routeTideTools, tideDockAllowsTool, tideReplyRouter } from './lib/host/presence-attendant.mjs'
 import { readPromptLayer, readToolbookIndex, readCapabilityIndex, readLessonIndex } from './lib/host/prompt-layers.mjs'
 import { attachHttpRoutes } from './lib/host/http-routes.mjs'
+import { attachDshGo } from './lib/host/dshgo.mjs'
 import { startWakeRuntime } from './lib/host/wake-runtime.mjs'
 import { attachSessionLanes } from './lib/host/session-lanes.mjs'
 import { attachOwnerExplicit } from './lib/host/owner-explicit.mjs'
@@ -771,6 +772,10 @@ export function apply(ctx) {
   }
 
   attachHttpRoutes({ alarmView, cfg, checkSelectionLive, ctx, isWaking, modelPageLive, sessionPersona, readWakeDefer, readWakePlan, runWake, saveModelCandidates, say, world })
+
+  /* DSH GO 原生界面（package.json 的 dshGo 清单）：汐胶囊 / 状态条 / 三个面板。
+     没有 dshGo 桥接的宿主（桌面 DSH 网页版）这个回调不执行，插件照常跑网页界面。 */
+  attachDshGo({ ctx, world, sessionPersona, say })
 
   attachWorkspaceReconciliation({ ctx, world, isDesktopHostProcess, doorDir })
 

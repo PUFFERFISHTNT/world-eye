@@ -55,6 +55,83 @@
       ]
     }
   },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "世界之眼",
+      "en": "World Eye"
+    },
+    "icon": "sparkle",
+    "contributes": {
+      "composer.actions": [
+        {
+          "id": "xi",
+          "label": {
+            "zh": "汐",
+            "en": "Xi"
+          },
+          "icon": "sparkle"
+        },
+        {
+          "id": "open-memory",
+          "label": {
+            "zh": "她记得什么",
+            "en": "Memories"
+          },
+          "icon": "book",
+          "effect": {
+            "type": "open",
+            "page": "panel:memory"
+          }
+        }
+      ],
+      "composer.strip": [
+        {
+          "id": "world-eye-strip",
+          "icon": "sparkle",
+          "panel": "memory"
+        }
+      ],
+      "panels": [
+        {
+          "id": "memory",
+          "title": {
+            "zh": "她记得什么",
+            "en": "Memories"
+          },
+          "icon": "book",
+          "placement": [
+            "session.tab",
+            "features"
+          ]
+        },
+        {
+          "id": "devices",
+          "title": {
+            "zh": "设备",
+            "en": "Devices"
+          },
+          "icon": "computer",
+          "placement": [
+            "session.tab",
+            "features"
+          ]
+        },
+        {
+          "id": "tasks",
+          "title": {
+            "zh": "任务",
+            "en": "Tasks"
+          },
+          "icon": "list",
+          "placement": [
+            "session.tab",
+            "features"
+          ]
+        }
+      ]
+    }
+  },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "^1.76.0",
     "node-forge": "1.4.4",
