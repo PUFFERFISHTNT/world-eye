@@ -52,3 +52,13 @@
 3. **起控制台**（真机这一步别漏）：手机引擎里没有 launchd，`127.0.0.1:8791` 没人替它起——插件 `index.js` 自己不起控制台（仓库里只有 `console/server.mjs` 监听 8791；Mac 上靠 launchd，安装器走 `scripts/run-installed-world-eye.mjs`）。先在引擎环境里 `node <插件目录>/console/server.mjs`，再去插件设置页点「打开控制台」。
 4. **WebView 走「连接 Mac 的记忆」**：设置 → 此设备 → 共享记忆 → 粘 Mac 生成的配对码 → 连接。成三样：提示「已配对…」；手机根 `state/memory-authority/binding.json` 有 `paired`；Mac 配对库多一条 `scope=memory` 设备（默认 `off`，等 Mac 授予）。
 5. **顺带核路 A**：DSH GO → 远程连 DSH → 同账号 → 选 `yukuandeMacBook-Air.local`，照 §三 验四件。
+
+## 七、真机实测（12-24 02:1x–03:0x 门房班 · 华为 NOH-AN01 / Android 12）
+
+- **6 项原生界面真机渲染全过**：对话页状态条「世界之眼 关 · 设备 1/1 在线」+ 两胶囊「汐」「她记得什么」；三面板「她记得什么」（最近记下的 0 / 共享记忆：本机 / 人格包：还没拉过）、「设备」（设备 1 · 在线 1 · 本机 linux）、「任务」（派出去的 0）。截图 `验收素材/DSHGO-1224/`。
+- **8791 控制台能起**：手机引擎终端里 `nohup node /root/.dsh/profiles/web/node_modules/dsh-world-eye/console/server.mjs > /tmp/we-console.log 2>&1 &` → 日志「世界之眼控制台：http://127.0.0.1:8791」；从 Mac 走 `adb forward tcp:18792 tcp:8791` 取 `/api/summary` 200。
+- **卡 1（手机侧）**：控制台点「设置」→ 进程卡死（curl 5s 超时、node 在 D 状态；当时 MemFree 151MB）。重启控制台即恢复；`/api/config`、`/api/local-pairing`、`/api/local-task-agent` 单测都 200。概览页正常。
+- **卡 2（Mac 侧配对码）**：主控制台 8791 没有 memoryAuthority（`/api/local-pairing` 回 `{"online":false,"devices":[],"memoryBound":true}`）→ 没有「生成共享记忆配对码」入口；带 memoryAuthority 的安装版 8796（`com.yukuan.world-eye-installed-pairing`）在崩溃循环 `PAIRING_HOST_OFF`（47865 的 DSH host 86 秒内没 ready，err 日志 7271 条）。
+- **卡 3（网络）**：手机没局域网也没互联网（wifi 未连、无默认网络、移动数据关）。配对码的 base 必须是私网 IPv4（`pairedLanEndpoint`），`127.0.0.1`（adb reverse）不算 → 够不着 Mac 的 192.168.0.107。
+- **路 A**：DSH Go → 切换主机 → 连接电脑或服务器 → 远程主机 →「在浏览器中登录」红字「没能连上远程主机」→ 手机没网。
+- **下一步**：手机连 Wi-Fi（与 Mac 同网）后再走 WebView 配对 + 路 A；或先修 8796 崩溃循环。
