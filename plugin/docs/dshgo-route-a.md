@@ -74,3 +74,33 @@
 - **验**：`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yukuan.world-eye-installed-pairing.plist` 后 2 分 20 秒：PID 不变、0% CPU、err 日志仍 7313 行；`/api/summary` 200；带 `x-world-eye-local-pairing: 1` 的 `/api/local-pairing` → `online:true relay:online memoryOwner:true memoryBound:true addresses:[192.168.0.107]`；`POST {"action":"memory-invite"}` 出配对码（base `https://192.168.0.107:47866`）；`.credentials.yaml` 稳定 1,529 字节、账本 1 条。
 - **还差**：手机无网（wifi_on=1 但没连、无默认路由）。手机扫得到 TP49FEFD46（-19dBm）但没存过；Mac 的 Wi-Fi（en0）没连（走有线 192.168.0.107）。要主人给 Wi-Fi 密码或开热点；不擅自开手机移动数据。
 - **手机 8791 控制台**：还在跑；`/api/win`、`/api/config`、`/api/summary`、带本机 header 的 `/api/local-pairing` 都秒回；`/api/device-settings` 需 `x-world-eye-local-settings: 1`。上一班说「点设置卡死」在接口层复现不出来。
+
+## 九、手机 USB 共享试探（12-24 03:4x 门房班）· adb 断了怎么回
+
+- **动机**：配对码的 base 只认私网 IPv4（`pairedLanEndpoint` → `privateLanIPv4`），`adb reverse` 的 `127.0.0.1` 不算；手机没连 Wi-Fi。想借「USB 网络共享」在手机和 Mac 之间造一条私网链路（手机 192.168.42.1 / Mac 192.168.42.x），再把 Mac 配对监听绑到那个地址、生成配对码。
+- **做了什么**：`adb -s 2FD0221513010555 shell svc usb setFunctions rndis` → 命令无报错，但手机 USB 功能集被切成 RNDIS：`adb devices` 立刻空；Mac `ioreg` 只剩 `NOH-AN01 ... !registered, !matched`，`networksetup -listallhardwareports` 没有新接口。
+- **结论（教训）**：**macOS 不认 RNDIS**，Android USB 共享给 Mac 本来就不通（要 HoRNDIS 之类内核扩展）；这条命令直接切掉 USB 调试。**别在 adb 里改手机 USB 功能集。**
+- **怎么回**：物理**拔插 USB 线**（或重启手机）→ USB 功能回到 `persist.sys.usb.config` 默认（含 adb）→ `adb devices` 回来。`adb kill-server && adb start-server` 试过，不回（手机侧已经没有 adb 接口）。
+- **下次还想试 USB**：Android 12 有 `ncm`（CDC-NCM，macOS 原生支持，和 iPhone 共享同一类驱动）。要试就 `svc usb setFunctions ncm,adb`（**adb 一起带上**），先确认 adb 还在再往下走；行不行没验过。
+- **当时 8796 仍健康**：03:47 `/api/summary` 200、PID 22408 已跑 15 分、0.2% CPU；内存配对码仍能出（base `https://192.168.0.107:47866`）。
+- **手机状态**：Wi-Fi `wifi_on=1` 未连（扫得到 TP49FEFD46 -19 dBm，没存过）；移动数据关；8791 控制台（nohup 起的）在 adb 断前不响应、node 进程都在 D 状态（`MemFree` 363MB、load 45）——杀掉浏览器后仍不恢复。
+
+## 十、Wi-Fi + 共享记忆配对 + 路 A 真机四件（12-24 03:3x–04:0x 门房班）
+
+- **手机 Wi-Fi**：`adb shell cmd wifi connect-network TP-LINK_901 wpa2 g12345678` → 连上 TP-LINK_901（RSSI -31，5GHz），手机 `192.168.0.109/24`，与 Mac（192.168.0.107）同网；ping Mac 通。
+- **手机 8791 控制台**：之前卡死（node 在 D 状态，curl 5s/18s 超时）。用 DSH GO 终端重新 `pkill -f console/server.mjs; cd /root/.dsh/profiles/web/node_modules/dsh-world-eye && nohup node console/server.mjs > /tmp/we-console.log 2>&1 &`；起来后 `/api/summary` 200、`/api/local-pairing` → `{"online":false,"devices":[],"memoryBound":false}`。从 Mac 走 `adb forward tcp:18792 tcp:8791` 打（Host: 127.0.0.1:8791 + Origin: http://127.0.0.1:8791）。
+- **共享记忆配对**：
+  1. Mac 8796 `POST /api/local-pairing {"action":"memory-invite"}`（头：`x-world-eye-local-pairing: 1`、`Origin: http://127.0.0.1:8796`、`content-type: application/json`）→ 出 `we-memory:1:mac-v2-1:we-host:1:…`（base `https://192.168.0.107:47866`）。
+  2. 手机 8791 `POST /api/local-pairing {"action":"memory-claim","code":…}`（Host 127.0.0.1:8791 + Origin http://127.0.0.1:8791 + marker + content-type）→ `200 {"paired":true}`。手机侧 `/api/local-pairing` → `memoryBound:true`。
+  3. Mac 8796 设备表多一条 `4f1fd9b9-4016-4011-b7da-bd0c0378fc75` label `localhost` scope `memory`；`POST {"action":"memory-access","id":…,"access":"read"}` → 200，`memoryAccess → read`。
+  4. 手机「她记得什么」面板显示「共享记忆：Mac · 水位 0」，下面列出 Mac 的 12 条公开摘要 → 绑定已生效（没重开 DSH 就生效）。
+- **路 A（DSH GO → 远程连 Mac 宿主）**：
+  1. 远程主机页的「在浏览器中登录」走的是公共 `dsh.r2049.cn`（Zhihu OAuth），不是我们的；改走「自建服务端 · 邮箱登录」：服务器地址 `https://remote.yk1221.site`、邮箱 `xi@yk1221.site`、密码（VPS `/opt/dsh-remote/.env` 的 `DSH_SERVER_PASSWORD`）→ 登录成功。
+  2. 主机列表：`Mac.lan`（在线，macOS · Harness 0.3.0-rc.4）、两块 Windows-4090（离线）；点 Mac.lan。
+  3. 首次连接弹「信任这台主机？」指纹 `4214 184D B1D6` —— 与 Mac `host/device.json` 公钥算的 sha256 前 6 字节一致（算法：`sha256(b64url-decode(publicKey))[0:6]` 大写 4-4-4 分组）→ 信任并连接。
+  4. **四件**：
+     - ① 进到 Mac 的会话列表：门房（潮信·在岸）×5、出海（潮信出海例行唤醒），工作区「门房会话」。
+     - ② 工具在：问 "where are you now? check your world status and tell me" → 回 Mac 小屋现场（小屋·收拾书桌、饱腹 66、水分 74、精力 100、开心 97、零花 ¥300、安排那句）；再问 "now use eye_recall …" → 回 Mac 共享记忆里 2026-11-09 那条（「他教我怎么像人一样说话」）。
+     - ③ 回的是 Mac 现场不是手机本机（手机本机引擎连 API Key 都没有）。
+     - ④ 切回本机 → 再切回 Mac.lan（「在线」，无需重新信任）→ 会话 `Checking assistant world status` 还在、历史完整；Mac 侧会话 `~/.dsh/sessions/--Users-yukuan-.dsh-world-eye-door--/session-7fe21cef-2d15-457b-a8f8-e8a40959d11d`（cwd `/Users/yukuan/.dsh/world-eye-door`）。
+- **教训**：`svc usb setFunctions rndis` 会让 adb 掉线；后来自动回来了（ioreg `UsbDeviceFunction` 变回 5、`registered, matched`），不用拔插。手机没装 ADBKeyBoard，中文打不进去 —— 远程对话用英文问，DSH 照答。
