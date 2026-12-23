@@ -20,8 +20,10 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { agoText, collectDevices } from '../devices.mjs'
 import { sharedMemoryTarget } from '../../kernel/memory-target.mjs'
-import { readRemoteMemoryView } from './memory-remote.mjs'
+import { readMemoryRemoteBinding, readRemoteMemoryView } from './memory-remote.mjs'
 import { taskAuthority } from '../collab-authority.mjs'
+import { pullPairedAll, readPairMemoryCache } from './persona-pull.mjs'
+import { readPersonaPackState } from './persona-pack.mjs'
 
 const RECENT = 12
 const PROJECTION_MAX = 1800
@@ -42,6 +44,13 @@ const WORDS = {
     on: '开', off: '关',
     online: '在线', unknown: '未确认', deviceTotal: '设备', deviceOnline: '在线', thisMachine: '本机',
     deviceLine: (online, total) => `设备 ${online}/${total} 在线`,
+    sourceMac: (seq) => `共享记忆：Mac · 水位 ${seq}`,
+    sourceLocal: '共享记忆：本机',
+    sourceUnpaired: '共享记忆：未配对',
+    personaPulled: (version, fingerprint) => `人格包 ${version} · ${fingerprint}`,
+    personaNone: '人格包：还没拉过',
+    sync: '从 Mac 同步', synced: '已同步', syncFailed: '同步没成',
+    syncUnpaired: '这台设备还没配对 Mac 的共享记忆',
     taskTotal: '派出去的', noTasks: '还没有派出去的任务',
     kinds: { insight: '想明白的', note: '记住的', question: '还没想通', correction: '更正', preference: '喜好', world: '世界' },
     status: { queued: '排队', pending: '排队', running: '在跑', claimed: '在跑', done: '完成', failed: '失败', cancelled: '取消', canceled: '取消', 'awaiting-review': '待审', 'outcome-unknown': '结果不明', unknown: '未知' },
@@ -56,6 +65,13 @@ const WORDS = {
     on: 'on', off: 'off',
     online: 'online', unknown: 'unknown', deviceTotal: 'Devices', deviceOnline: 'Online', thisMachine: 'this machine',
     deviceLine: (online, total) => `${online}/${total} devices online`,
+    sourceMac: (seq) => `Shared memory: Mac · seq ${seq}`,
+    sourceLocal: 'Shared memory: this machine',
+    sourceUnpaired: 'Shared memory: not paired',
+    personaPulled: (version, fingerprint) => `Persona pack ${version} · ${fingerprint}`,
+    personaNone: 'Persona pack: not pulled yet',
+    sync: 'Sync from Mac', synced: 'Synced', syncFailed: 'Sync failed',
+    syncUnpaired: 'This device is not paired with the Mac shared memory',
     taskTotal: 'Dispatched', noTasks: 'No dispatched tasks yet',
     kinds: { insight: 'insight', note: 'note', question: 'question', correction: 'correction', preference: 'preference', world: 'world' },
     status: { queued: 'queued', pending: 'queued', running: 'running', claimed: 'running', done: 'done', failed: 'failed', cancelled: 'cancelled', canceled: 'cancelled', 'awaiting-review': 'awaiting review', 'outcome-unknown': 'outcome unknown', unknown: 'unknown' },
@@ -106,7 +122,9 @@ export async function recentMemories({ root, world, limit = RECENT }) {
       const view = await readRemoteMemoryView(target.file)
       return (view.records || []).slice(0, limit)
     } catch {
-      return []
+      /* 拉不到（离线/撤权）就退回上次同步的快照，不当场空白。 */
+      const cached = readPairMemoryCache(root)
+      return (cached?.records || []).slice(0, limit)
     }
   }
   try {
@@ -115,6 +133,30 @@ export async function recentMemories({ root, world, limit = RECENT }) {
   } catch {
     return []
   }
+}
+
+/** 共享记忆的来源：本机 / 配对 Mac（带上次拉到的水位）/ 未配对。 */
+export function memorySourceData(root) {
+  const target = sharedMemoryTarget(root)
+  if (!target || target.mode !== 'remote') return { kind: 'local', seq: 0, pulledAt: '' }
+  let binding
+  try { binding = readMemoryRemoteBinding(target.file) } catch { return { kind: 'unpaired', seq: 0, pulledAt: '' } }
+  if (!binding.paired) return { kind: 'local', seq: 0, pulledAt: '' }
+  const cache = readPairMemoryCache(root)
+  return { kind: 'paired', seq: Number(cache?.cursor?.seq) || 0, pulledAt: cache?.pulledAt || '' }
+}
+
+/** 面板上两行字：共享记忆来源 + 本机已拉到的人格包版本。 */
+export function memorySourceLines(root, locale) {
+  const w = words(locale)
+  const source = memorySourceData(root)
+  const line = source.kind === 'paired' ? w.sourceMac(source.seq)
+    : source.kind === 'unpaired' ? w.sourceUnpaired : w.sourceLocal
+  const state = readPersonaPackState(root)
+  const persona = state
+    ? w.personaPulled(stamp(Date.parse(state.version)), String(state.fingerprint).slice(0, 8))
+    : w.personaNone
+  return { source: line, persona }
 }
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -140,6 +182,7 @@ export async function memoryData({ root, world, locale }) {
     projection: text || w.noProjection,
     generated: stamp(proj.mtime),
     recentCount: String(recent.length),
+    ...memorySourceLines(root, locale),
     recent: recent.map((row) => ({
       title: clip(row.gist, 80),
       subtitle: `${w.kinds[row.kind] || row.kind || ''} · ${dayText(row.ts)}`.replace(/^ · /, ''),
@@ -160,6 +203,8 @@ export function memoryView(locale) {
           { type: 'metric', label: w.updated, value: { $: 'data.generated' } },
         ],
       },
+      { type: 'text', text: { $: 'data.source' }, tone: 'muted' },
+      { type: 'text', text: { $: 'data.persona' }, tone: 'muted' },
       { type: 'text', text: { $: 'data.projection' } },
       { type: 'text', text: w.recent, tone: 'muted' },
       { type: 'list', items: { $: 'data.recent' } },
@@ -167,6 +212,7 @@ export function memoryView(locale) {
         type: 'actions',
         items: [
           { label: w.refresh, icon: 'refresh', action: 'refresh' },
+          { label: w.sync, icon: 'download', action: 'sync' },
           { label: w.copy, icon: 'copy', action: 'copy' },
         ],
       },
@@ -364,6 +410,20 @@ export function attachDshGo({ ctx, world, sessionPersona, say = () => {} }) {
         },
         actions: {
           refresh: () => ({ refresh: true }),
+          /* 路 B：配对 Mac 的设备，从 Mac 拉一次人格包 + 记忆快照（写本机 root）。 */
+          sync: async (scope, event) => {
+            const w = words(event?.locale)
+            const target = sharedMemoryTarget(root)
+            if (!target || target.mode !== 'remote') return { toast: w.syncUnpaired }
+            try {
+              const binding = readMemoryRemoteBinding(target.file)
+              if (!binding.paired) return { toast: w.syncUnpaired }
+              await pullPairedAll({ root, bindingFile: target.file })
+              return [{ refresh: true }, { toast: w.synced }]
+            } catch {
+              return { toast: w.syncFailed }
+            }
+          },
           copy: (scope, event) => {
             const w = words(event?.locale)
             const text = plainProjection(readProjection(root).text)

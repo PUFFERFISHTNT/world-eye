@@ -147,7 +147,8 @@ export function createPairedLanGateway({ tls, authority, store, readHost, provid
       const payload = providerTransfers.claim(peer, value?.code)
       return payload ? json(res, 200, payload) : json(res, 410, { error: 'TRANSFER_UNAVAILABLE' })
     }
-    if (req.url?.startsWith(`${MEMORY_HTTP}/`)) {
+    // 记忆口 + 人格包（同一条配对凭据，`/world-eye/v1/persona/…`）都交给 memory 处理函数。
+    if (req.url?.startsWith(`${MEMORY_HTTP}/`) || req.url?.startsWith('/world-eye/v1/persona/')) {
       if (!memory) return json(res, 404, { error: 'NOT_FOUND' })
       const cancel = new AbortController()
       res.once('close', () => cancel.abort())

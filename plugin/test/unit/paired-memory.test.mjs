@@ -247,6 +247,32 @@ test('the two local consoles enroll a memory-only peer without exposing session 
   await assert.rejects(network.view(), { code: 'MEMORY_PAIRING_FORBIDDEN' })
 })
 
+test('paired persona pack rides the same pairing grant and generation, not the session host', {
+  skip: process.platform === 'win32', timeout: 20000,
+}, async t => {
+  const f = await fixture(t)
+  const windows = await f.peer('Persona fixture')
+  const bound = readMemoryRemoteBinding(windows.file)
+  const url = new URL(`https://${bound.paired.hostId}.world-eye.invalid/world-eye/v1/persona/pack`)
+  const call = () => f.fetcher(bound.paired)(url, { headers: {
+    authorization: `Bearer ${bound.credential}`, 'x-we-device': bound.id, 'x-we-generation': bound.generation,
+  } })
+  assert.equal((await call()).status, 403)
+  await f.permit(windows)
+  await mkdir(join(f.root, 'self'), { recursive: true })
+  await writeFile(join(f.root, 'self', 'identity.md'), '# 汐\n我是汐。\n')
+  const ok = await call()
+  assert.equal(ok.status, 200)
+  const pack = await ok.json()
+  assert.equal(pack.ok, true)
+  assert.equal(pack.generation, generation)
+  assert.ok(pack.files.some((file) => file.key === 'identity'))
+  const wrong = await f.fetcher(bound.paired)(url, { headers: {
+    authorization: `Bearer ${bound.credential}`, 'x-we-device': bound.id, 'x-we-generation': 'other',
+  } })
+  assert.equal(wrong.status, 409)
+})
+
 const relayModule = process.env.WORLD_EYE_TEST_PAIRED_RELAY
 test('the real VPS relay falls back and returns to Wi-Fi on the same row and cursor, including pending writes', {
   skip: process.platform === 'win32' || !relayModule, timeout: 30000,

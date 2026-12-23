@@ -1,7 +1,9 @@
+import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { MEMORY_HTTP } from '../../kernel/hub/memory-http.mjs'
 import { memorySocketFetcher } from '../../kernel/hub/memory-local-client.mjs'
 import { readPrivateMemoryJson } from '../../kernel/hub/private-memory-config.mjs'
+import { readPersonaPack } from './persona-pack.mjs'
 
 // A pairing only identifies the peer. A separate owner grant enables memory,
 // with a different authority credential for every peer. The credential and
@@ -13,11 +15,40 @@ const methods = new Map([
 const gatewayBase = new URL('http://localhost')
 const maxBytes = 1024 * 1024
 const error = (status, code) => ({ status, body: { ok: false, error: code } })
+/** 人格包走同一条配对凭据（read 授权）和同一个世代号；路径不归记忆口管。 */
+export const PERSONA_PACK_PATH = '/world-eye/v1/persona/pack'
 
-export function createPairedMemoryGateway(root) {
+export function createPairedMemoryGateway(root, { pluginDir = fileURLToPath(new URL('../../', import.meta.url)) } = {}) {
   const file = join(root, 'state', 'memory-authority', 'pairing-gateway.json')
   const policy = () => readPrivateMemoryJson(file, { maxBytes: 16384 })
+
+  async function personaPack(req, peer, current) {
+    if (req.method !== 'GET') return error(405, 'METHOD_NOT_ALLOWED')
+    if (!peer) return error(401, 'PAIRING_REQUIRED')
+    let selected
+    try { selected = policy() } catch { return error(403, 'MEMORY_PAIRING_FORBIDDEN') }
+    const credential = selected.peers && Object.hasOwn(selected.peers, peer) ? selected.peers[peer] : undefined
+    if (typeof credential !== 'string' || !/^[A-Za-z0-9_-]{32,128}$/.test(credential)) {
+      return error(403, 'MEMORY_PAIRING_FORBIDDEN')
+    }
+    const generation = selected.generation
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(generation ?? '') || req.headers['x-we-generation'] !== generation) {
+      return error(409, 'WRONG_AUTHORITY_GENERATION')
+    }
+    if (current() !== peer) return error(401, 'PAIRING_REQUIRED')
+    try {
+      const latest = policy()
+      if (latest.generation !== generation || latest.peers?.[peer] !== credential) return error(403, 'MEMORY_PAIRING_FORBIDDEN')
+    } catch { return error(403, 'MEMORY_PAIRING_FORBIDDEN') }
+    try {
+      return { status: 200, body: { ok: true, generation, ...readPersonaPack({ root, pluginDir }) } }
+    } catch (e) {
+      return error(503, e?.code === 'PERSONA_PACK_TOO_LARGE' ? 'PERSONA_PACK_TOO_LARGE' : 'PERSONA_PACK_UNAVAILABLE')
+    }
+  }
+
   return async ({ req, peer, current, signal }) => {
+    if (req.url === PERSONA_PACK_PATH) return personaPack(req, peer, current)
     const match = /^\/world-eye\/v1\/memory\/([a-z-]+)(?:\?([^#]*))?$/.exec(req.url ?? '')
     const method = methods.get(match?.[1])
     if (!method) return error(404, 'NOT_FOUND')

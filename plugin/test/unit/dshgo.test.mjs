@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import {
-  attachDshGo, devicesData, memoryData, memoryView, meshTaskRows, plainProjection,
-  stripData, stripHtmlComments, tasksData,
+  attachDshGo, devicesData, memoryData, memorySourceData, memorySourceLines, memoryView, meshTaskRows,
+  plainProjection, stripData, stripHtmlComments, tasksData,
 } from '../../lib/host/dshgo.mjs'
 
 const tmp = (t) => {
@@ -112,4 +112,36 @@ test('attachDshGo：注册 5 个入口，视图能取、数据能推、汐胶囊
   assert.deepEqual(regs.handlers.get('xi')({ sessionId: 's1' }, { locale: 'zh-CN' }), { toast: '汐 已开' })
   assert.deepEqual(regs.handlers.get('xi')({ sessionId: 's1' }, { locale: 'zh-CN' }), { toast: '汐 已关' })
   assert.equal(regs.handlers.get('xi')({}, { locale: 'zh-CN' }).toast, '先打开一个对话再点')
+})
+
+test('配对记忆来源：配了 Mac 就报水位；没配对点同步只回「还没配对」', async (t) => {
+  const root = tmp(t)
+  assert.equal(memorySourceData(root).kind, 'local')
+  assert.match(memorySourceLines(root, 'zh-CN').source, /本机/)
+  assert.match(memorySourceLines(root, 'zh-CN').persona, /还没拉过/)
+
+  mkdirSync(join(root, 'state', 'memory-authority'), { recursive: true, mode: 0o700 })
+  writeFileSync(join(root, 'state', 'memory-authority', 'binding.json'), JSON.stringify({
+    generation: 'gen-1',
+    paired: { base: 'https://192.168.40.3:47826', keyPin: 'a'.repeat(64),
+      hostId: '11111111-1111-1111-1111-111111111111', peerId: '22222222-2222-2222-2222-222222222222',
+      credential: 'b'.repeat(64) },
+  }), { mode: 0o600 })
+  writeFileSync(join(root, 'state', 'pair-memory.json'), JSON.stringify({
+    generation: 'gen-1', cursor: { generation: 'gen-1', scope: 'public', limit: 20, seq: 7, digest: 'd'.repeat(64) },
+    records: [], pulledAt: '2026-12-23T13:45:00.000Z',
+  }), { mode: 0o600 })
+  assert.deepEqual(memorySourceData(root).kind, 'paired')
+  assert.equal(memorySourceData(root).seq, 7)
+  assert.match(memorySourceLines(root, 'zh-CN').source, /Mac · 水位 7/)
+
+  // 没配对的设备：memory 面板的「同步」按钮只回一句「还没配对」，不发请求
+  const bare = tmp(t)
+  const regs = { panels: new Map() }
+  const ctx = { inject: (deps, cb) => cb({ dshGo: {
+    on: () => {}, panel: (id, def) => regs.panels.set(id, def), strip: () => {},
+  } }) }
+  attachDshGo({ ctx, world: { root: bare, recall: () => ({ records: [] }) } })
+  const result = await regs.panels.get('memory').actions.sync({}, { locale: 'zh-CN' })
+  assert.equal(result.toast, '这台设备还没配对 Mac 的共享记忆')
 })
