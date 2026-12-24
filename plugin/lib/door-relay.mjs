@@ -101,3 +101,41 @@ export function relayClock(at, locale = 'zh') {
   const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
   return sameDay ? hm : `${d.getMonth() + 1}-${d.getDate()} ${hm}`
 }
+
+/**
+ * 中继上的设置（2026-12-25 04:0x：手机「门房」面板的「只走中继」开关）。
+ * 现在只有 `relayOnly` 一个布尔：true = 门房回话只走中继、不发飞书。
+ * @returns {Promise<{ok:boolean, settings?:{relayOnly:boolean}, error?:string}>}
+ */
+export async function relayGetSettings(conf, { timeoutMs = 8000, fetchImpl = fetch } = {}) {
+  if (!conf?.url || !conf?.token) return { ok: false, error: 'door-relay: 没有配置' }
+  try {
+    const res = await fetchImpl(`${conf.url}/v1/settings`, {
+      headers: authHeaders(conf),
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok || !json?.ok) return { ok: false, status: res.status, error: String(json?.error || `http ${res.status}`) }
+    return json
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) }
+  }
+}
+
+/** 改中继上的设置（目前只认 relayOnly: boolean）。 */
+export async function relaySetSettings(conf, patch = {}, { timeoutMs = 8000, fetchImpl = fetch } = {}) {
+  if (!conf?.url || !conf?.token) return { ok: false, error: 'door-relay: 没有配置' }
+  try {
+    const res = await fetchImpl(`${conf.url}/v1/settings`, {
+      method: 'POST',
+      headers: { ...authHeaders(conf), 'content-type': 'application/json' },
+      body: JSON.stringify(patch),
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok || !json?.ok) return { ok: false, status: res.status, error: String(json?.error || `http ${res.status}`) }
+    return json
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) }
+  }
+}

@@ -4,6 +4,14 @@ import { randomUUID } from 'node:crypto'
 import { startSteerSocket } from '../steer-socket.mjs'
 import { formatTideMessage } from './presence-attendant.mjs'
 
+/** 2026-12-25 04:0x：手机 DSH GO「门房」面板（VPS 中继）递进来的插话要标来源 ——
+ *  值守在 req.via 里带 'relay'；不标的话它跟飞书窗口的插话长得一模一样。 */
+export function steerWithVia(text, req) {
+  return req?.via === 'relay'
+    ? `（手机 DSH GO「门房」面板 · VPS 中继；不是飞书窗口）\n${text}`
+    : text
+}
+
 /* ── 插话通道（2026-11-02 02:1x，门房/醒来合并 P2）────────────────────
  * 2026-10-30 23:2x 主人：「不要掐了…DSH 能在一个会话里面插话的？」
  * 门房/醒来跑的都是 headless 单轮，外面调不到 agent.steer()；插件本体就活在这个进程里，
@@ -31,7 +39,8 @@ export function startSteer(ctx, { say, sockets = [], standby = null, tide = null
   }
   /* QQ 线的会话寿命按「最后一句他跟我说的话」算（2026-11-07 02:19 主人：「聊天续命，
      除非没有聊天信息 24 小时才换」）。这里就是所有 QQ 话的入口，记一笔。 */
-  const markQqMessage = (qqLastFile, text) => {
+  const qqLastFile = join(process.env.WORLD_EYE_HOME || join(process.env.HOME || '', '.dsh', 'world-eye'), 'state', 'qq-last-message.json')
+  const markQqMessage = (text) => {
     try { writeFileSync(qqLastFile, JSON.stringify({ at: Date.now(), chars: String(text || '').length }), 'utf8') } catch { /* 记不下就退回按起班算 */ }
   }
   const steerOne = async (text, req) => {
@@ -47,6 +56,7 @@ export function startSteer(ctx, { say, sockets = [], standby = null, tide = null
     return deliver(text, req)
   }
   const deliver = async (text, req) => {
+    text = steerWithVia(text, req)
     /* standdown / rotate 只给待机中的会话：没人在待机就回一个 fail，别把它当普通用户消息塞进去。 */
     if ((req?.standdown || req?.rotate) && !standby?.waiter) return { ok: false, error: 'not-waiting' }
     /* 先问待机格：它才是这颗心的下一句话。待机中的 agent 可能不在 'running' 状态
@@ -82,13 +92,12 @@ export function startSteer(ctx, { say, sockets = [], standby = null, tide = null
   const handles = []
   for (const sock of [...new Set(sockets)].filter(Boolean)) {
     const qq = basename(sock) === 'qq-steer.sock'
-    const qqLastFile = qq ? join(dirname(sock), 'qq-last-message.json') : null
     try {
       handles.push(startSteerSocket({
         socketPath: sock,
         allowStandbyControl: qq && !tideOnly,
         logFile: join(dirname(sock), 'steer.log'),
-        onText: qq ? (text, req) => { if (!req?.standdown && !req?.rotate && text) markQqMessage(qqLastFile, text); return steerOne(text, req) } : steerOne,
+        onText: qq ? (text, req) => { if (!req?.standdown && !req?.rotate && text) markQqMessage(text); return steerOne(text, req) } : steerOne,
         log: (e) => {
           if (e?.event === 'listen') say(`插话通道在听：${e.socketPath}`)
           else if (e?.event === 'already-listening') say(`插话通道已被占用（不抢）：${e.socketPath}`)

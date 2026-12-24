@@ -127,3 +127,20 @@ test('重启后账本还在：seq 接着涨', async (t) => {
   })
   assert.equal((await r.json()).seq, 2)
 })
+
+test('设置：默认 relayOnly=false；POST 改得动、要令牌、认布尔、重启还在', async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'we-door-relay-settings-'))
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }))
+  const s = await serve(t, { dataDir, keep: true })
+  assert.equal((await s.call('/settings', { token: '' })).status, 401)
+  assert.deepEqual((await s.call('/settings')).json.settings, { relayOnly: false })
+  const on = await s.call('/settings', { method: 'POST', body: { relayOnly: true } })
+  assert.equal(on.status, 200)
+  assert.equal(on.json.settings.relayOnly, true)
+  assert.equal((await s.call('/settings')).json.settings.relayOnly, true)
+  assert.equal((await s.call('/settings', { method: 'POST', body: { relayOnly: 'yes' } })).status, 400)
+  assert.equal((await s.call('/settings', { method: 'POST', body: { nope: 1 } })).status, 400)
+
+  const relay2 = createDoorRelay({ dataDir, token: TOKEN })
+  assert.equal(relay2.store.settings?.relayOnly, true)
+})

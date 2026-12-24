@@ -11,6 +11,8 @@
  *   GET  /v1/messages?since=<seq>&limit=…    拉 seq 之后的消息（可长轮询 wait=秒）
  *                    &from=owner|door
  *                    &tail=<n>               只要最后 n 条（面板首次打开用）
+ *   GET  /v1/settings                        手机面板的开关（现在只有 relayOnly）
+ *   POST /v1/settings   {relayOnly:true|false}  改一个开关（持久化到 <data>/settings.json）
  *
  * 口径：
  *   · 一个 append-only 的 JSONL 账本（<data>/messages.jsonl），seq 单调递增，从 1 起；
@@ -25,7 +27,7 @@
  *   createDoorRelay({ dataDir, token }) → { handler, store, close }
  * ============================================================================
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
 
@@ -77,6 +79,15 @@ export function createDoorRelay({ dataDir, token, now = () => Date.now() } = {})
   const dir = resolve(dataDir || '.')
   mkdirSync(dir, { recursive: true })
   const file = join(dir, 'messages.jsonl')
+  /* 2026-12-25 04:0x：手机「门房」面板的「只走中继」开关。开关状态放中继这边 ——
+     手机面板写它、Mac 门房值守每次收消息前对一次（变了就写回 config.json 的 door.relayOnly）。 */
+  const settingsFile = join(dir, 'settings.json')
+  const settings = { relayOnly: false }
+  try {
+    const s = JSON.parse(readFileSync(settingsFile, 'utf8'))
+    if (typeof s?.relayOnly === 'boolean') settings.relayOnly = s.relayOnly
+  } catch { /* 没写过就用默认（false） */ }
+  const saveSettings = () => writeFileSync(settingsFile, `${JSON.stringify(settings, null, 2)}\n`, 'utf8')
 
   let seq = 0
   const messages = []
@@ -196,6 +207,23 @@ export function createDoorRelay({ dataDir, token, now = () => Date.now() } = {})
       return
     }
 
+    if (rest === '/settings' && req.method === 'GET') {
+      return json(res, 200, { ok: true, settings: { ...settings }, at: now() })
+    }
+    if (rest === '/settings' && req.method === 'POST') {
+      return readBody(req).then((body) => {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, 400, { ok: false, error: '要一个 JSON 对象' })
+        const bad = Object.keys(body).filter((k) => k !== 'relayOnly')
+        if (bad.length) return json(res, 400, { ok: false, error: `不认识的设置项：${bad.join(', ')}` })
+        if (Object.hasOwn(body, 'relayOnly')) {
+          if (typeof body.relayOnly !== 'boolean') return json(res, 400, { ok: false, error: 'relayOnly 要是 true / false' })
+          settings.relayOnly = body.relayOnly
+        }
+        saveSettings()
+        return json(res, 200, { ok: true, settings: { ...settings }, at: now() })
+      }).catch((e) => json(res, e.status || 400, { ok: false, error: e.message || 'bad request' }))
+    }
+
     return json(res, 404, { ok: false, error: '没有这个接口' })
   }
 
@@ -206,7 +234,7 @@ export function createDoorRelay({ dataDir, token, now = () => Date.now() } = {})
 
   return {
     handler,
-    store: { get lastSeq() { return seq }, get messages() { return messages } },
+    store: { get lastSeq() { return seq }, get messages() { return messages }, get settings() { return settings } },
     close,
   }
 }

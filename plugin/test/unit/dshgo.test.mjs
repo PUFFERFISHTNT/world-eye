@@ -199,3 +199,33 @@ test('门房面板：没配中继就说没配；配了读最后 20 条；v2 有�
   assert.equal(pending.pending.label, '发送中')
   assert.equal(typeof pending.result, 'function')
 })
+
+test('门房面板：只走中继开关 —— data 读 /v1/settings，v2 有 options，action 写 settings', async (t) => {
+  const root = tmp(t)
+  mkdirSync(join(root, 'state'), { recursive: true })
+  writeFileSync(join(root, 'state', 'door-relay.json'), JSON.stringify({ url: 'https://relay.example/door-relay', token: 'x'.repeat(24) }))
+  const seen = []
+  const fetchImpl = async (url, init) => {
+    seen.push({ url: String(url), init })
+    if (String(url).endsWith('/v1/settings')) {
+      return new Response(JSON.stringify({ ok: true, settings: { relayOnly: true } }), { status: 200 })
+    }
+    return new Response(JSON.stringify({ ok: true, lastSeq: 1, messages: [] }), { status: 200 })
+  }
+  const d = await doorData({ root, locale: 'zh-CN', fetchImpl })
+  assert.equal(d.relayOnly, 'on')
+  assert.ok(seen.some((c) => /\/v1\/settings$/.test(c.url)))
+
+  const v2 = doorView('zh-CN', { components: ['textField', 'form'] })
+  const json = JSON.stringify(v2)
+  assert.match(json, /"id":"setRelayOnly"/)
+  assert.match(json, /data\.relayOnly/)
+  assert.match(json, /只走中继/)
+
+  const regs = { panels: new Map() }
+  const ctx = { inject: (deps, cb) => cb({ dshGo: { on: () => {}, panel: (id, def) => regs.panels.set(id, def), strip: () => {} } }) }
+  attachDshGo({ ctx, world: { root, recall: () => ({ records: [] }) } })
+  const act = regs.panels.get('door').actions.setRelayOnly({}, { locale: 'zh-CN', value: { value: 'on' } })
+  assert.equal(act.pending.label, '保存中')
+  assert.equal(typeof act.result, 'function')
+})

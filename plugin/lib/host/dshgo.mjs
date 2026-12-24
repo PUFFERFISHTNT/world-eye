@@ -24,7 +24,7 @@ import { readMemoryRemoteBinding, readRemoteMemoryView } from './memory-remote.m
 import { taskAuthority } from '../collab-authority.mjs'
 import { pullPairedAll, readPairMemoryCache } from './persona-pull.mjs'
 import { readPersonaPackState } from './persona-pack.mjs'
-import { readDoorRelayConfig, relayFetch, relaySend, relayClock } from '../door-relay.mjs'
+import { readDoorRelayConfig, relayFetch, relaySend, relayClock, relayGetSettings, relaySetSettings } from '../door-relay.mjs'
 
 const RECENT = 12
 const PROJECTION_MAX = 1800
@@ -47,6 +47,11 @@ const WORDS = {
     doorDraftLabel: '说一句', doorDraftPlaceholder: '打一句话给门房…', doorSend: '发送',
     doorEmptyDraft: '先写一句再发', doorSending: '发送中', doorSent: '已发出', doorSendFailed: '没发出去（看网络或中继）',
     doorRefresh: '刷新',
+    doorRelayMode: '回话走哪',
+    doorRelayBoth: '飞书 + 中继', doorRelayBothDesc: '门房回话照旧发飞书，也镜像到中继',
+    doorRelayOnly: '只走中继', doorRelayOnlyDesc: '门房回话只发中继，不发飞书',
+    doorSaving: '保存中', doorSaveFailed: '没保存上（看网络或中继）',
+    doorSavedOn: '只走中继：开', doorSavedOff: '只走中继：关',
     recent: '最近记下的', recentCount: '最近记下的', updated: '投影更新',
     noProjection: '她还没写过记忆投影（memory/projection.md 还没有）。',
     refresh: '刷新', copy: '复制投影', copied: '投影已复制',
@@ -78,6 +83,11 @@ const WORDS = {
     doorDraftLabel: 'Say something', doorDraftPlaceholder: 'Type a message to the door…', doorSend: 'Send',
     doorEmptyDraft: 'Write something first', doorSending: 'Sending', doorSent: 'Sent', doorSendFailed: 'Not sent (check network or relay)',
     doorRefresh: 'Refresh',
+    doorRelayMode: 'Reply via',
+    doorRelayBoth: 'Feishu + relay', doorRelayBothDesc: 'Door replies go to Feishu and mirror to the relay',
+    doorRelayOnly: 'Relay only', doorRelayOnlyDesc: 'Door replies go to the relay only, never Feishu',
+    doorSaving: 'Saving', doorSaveFailed: 'Not saved (check network or relay)',
+    doorSavedOn: 'Relay only: on', doorSavedOff: 'Relay only: off',
     recent: 'Recent', recentCount: 'Recent', updated: 'Updated',
     noProjection: 'She has not written a memory projection yet.',
     refresh: 'Refresh', copy: 'Copy projection', copied: 'Projection copied',
@@ -395,6 +405,14 @@ export function doorView(locale, caps = {}) {
     children: [
       { type: 'text', text: w.doorHint, tone: 'muted' },
       { type: 'keyValue', items: [[w.doorState, { $: 'data.state' }], [w.doorCount, { $: 'data.count' }]] },
+      /* 2026-12-25 04:0x：手机面板的「只走中继」开关（写中继 /v1/settings，Mac 门房值守对上来）。 */
+      {
+        type: 'options', id: 'setRelayOnly', selected: { $: 'data.relayOnly' },
+        options: [
+          { label: w.doorRelayBoth, description: w.doorRelayBothDesc, value: 'off' },
+          { label: w.doorRelayOnly, description: w.doorRelayOnlyDesc, value: 'on' },
+        ],
+      },
       { type: 'list', items: { $: 'data.messages' } },
       {
         type: 'form', submit: 'send', submitLabel: w.doorSend,
@@ -414,15 +432,19 @@ export function doorView(locale, caps = {}) {
 export async function doorData({ root, locale, fetchImpl } = {}) {
   const w = words(locale)
   const conf = readDoorRelayConfig(root)
-  if (!conf) return { state: w.doorUnconfigured, count: '0', messages: [] }
-  const r = await relayFetch(conf, { tail: DOOR_ROWS }, { fetchImpl })
-  if (!r.ok) return { state: w.doorOffline(r.error || 'http'), count: '0', messages: [] }
+  if (!conf) return { state: w.doorUnconfigured, count: '0', messages: [], relayOnly: 'off' }
+  const [r, s] = await Promise.all([
+    relayFetch(conf, { tail: DOOR_ROWS }, { fetchImpl }),
+    relayGetSettings(conf, { fetchImpl }).catch(() => ({ ok: false })),
+  ])
+  const relayOnly = s?.ok && s.settings?.relayOnly === true ? 'on' : 'off'
+  if (!r.ok) return { state: w.doorOffline(r.error || 'http'), count: '0', messages: [], relayOnly }
   const rows = (r.messages || []).map((m) => ({
     title: clip(m.text, 160),
     subtitle: `${m.from === 'owner' ? w.doorYou : w.doorMe} · ${relayClock(m.at, locale)}`,
     trailing: '',
   }))
-  return { state: w.doorOnline(r.lastSeq), count: String(rows.length), messages: rows }
+  return { state: w.doorOnline(r.lastSeq), count: String(rows.length), messages: rows, relayOnly }
 }
 
 /* ─────────────── 挂上桥接 ─────────────── */
@@ -553,6 +575,23 @@ export function attachDshGo({ ctx, world, sessionPersona, say = () => {} }) {
                 const r = await relaySend(conf, { from: 'owner', text })
                 if (!r.ok) return { toast: w.doorSendFailed }
                 return [{ patch: { draft: '' } }, { toast: w.doorSent }]
+              },
+            }
+          },
+          /* 2026-12-25 04:0x：面板上点「飞书 + 中继 / 只走中继」→ 写中继 settings；
+             Mac 门房值守下一次收消息前会把它落到 config.json 的 door.relayOnly。 */
+          setRelayOnly: (scope, event) => {
+            const w = words(event?.locale)
+            const raw = event?.value?.value
+            const on = raw === 'on' || raw === true
+            const conf = readDoorRelayConfig(root)
+            if (!conf) return { toast: w.doorUnconfiguredShort }
+            return {
+              pending: { label: w.doorSaving, timeoutMs: 15000 },
+              result: async () => {
+                const r = await relaySetSettings(conf, { relayOnly: on })
+                if (!r.ok) return { toast: w.doorSaveFailed }
+                return [{ refresh: true }, { toast: on ? w.doorSavedOn : w.doorSavedOff }]
               },
             }
           },

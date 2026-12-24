@@ -38,6 +38,7 @@ import { accountsSnapshot, biliAccount, douyinAccount } from '../lib/account-sta
 import * as biliWatch from '../lib/bili-watch.mjs'
 import { watchedRecent as dyWatchedRecent } from '../lib/dy-record.mjs'
 import { readBalances } from '../lib/budget.mjs'
+import { readDoorRelayConfig, relaySetSettings } from '../lib/door-relay.mjs'
 import * as workbench from '../lib/workbench.mjs'
 import * as caps from '../lib/capabilities.mjs'
 import * as workbenchProject from '../lib/workbench-project.mjs'
@@ -2023,6 +2024,14 @@ function patchConfig(patch) {
     copyFileSync(p, `${p}.bak-console-${new Date().toISOString().replace(/[:.]/g, '-')}`)
   } catch { /* 备份失败不拦保存 */ }
   writeFileSync(p, JSON.stringify(cur, null, 2) + '\n', 'utf8')
+  /* 2026-12-25 04:0x：控制台改了「只走中继」→ 也推给中继 settings，
+     别让手机「门房」面板显示旧值、下一次收消息又把它翻回去。 */
+  if (Object.prototype.hasOwnProperty.call(patch || {}, 'door.relayOnly')) {
+    try {
+      const conf = readDoorRelayConfig(ROOT)
+      if (conf) relaySetSettings(conf, { relayOnly: cur?.door?.relayOnly === true }).catch(() => {})
+    } catch { /* 推不上去不影响本地保存 */ }
+  }
   // 2026-11-01 20:0x 主人问「作息窗口是干啥的、生效了吗」—— 页面上的三段其实来自
   // wake.windowsSaved（旧值），清的只是 wake.windows，看着像没保存。保存时两边一起写，
   // 让「看到的就是生效的」；显不生效由 wake.windowEnabled 决定。
