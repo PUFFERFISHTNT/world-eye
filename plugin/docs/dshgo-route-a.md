@@ -104,3 +104,11 @@
      - ③ 回的是 Mac 现场不是手机本机（手机本机引擎连 API Key 都没有）。
      - ④ 切回本机 → 再切回 Mac.lan（「在线」，无需重新信任）→ 会话 `Checking assistant world status` 还在、历史完整；Mac 侧会话 `~/.dsh/sessions/--Users-yukuan-.dsh-world-eye-door--/session-7fe21cef-2d15-457b-a8f8-e8a40959d11d`（cwd `/Users/yukuan/.dsh/world-eye-door`）。
 - **教训**：`svc usb setFunctions rndis` 会让 adb 掉线；后来自动回来了（ioreg `UsbDeviceFunction` 变回 5、`registered, matched`），不用拔插。手机没装 ADBKeyBoard，中文打不进去 —— 远程对话用英文问，DSH 照答。
+
+## 十一、手机 8791 控制台「卡死」的根因：EMUI 后台冻结（12-24 13:5x 门房班）
+
+- **现象**：DSH GO 在后台时手机 8791 `/api/summary` 超时；`ps -A -o PID,STAT,NAME | grep node` 里 console/server.mjs、dsh web（21939）、relay、dsv41 --supervise 全是 `D`，dsh_app 也 `D`，`/proc/loadavg` 44，可 `top` 却 743% idle（CPU 不忙）。
+- **实测（可复现）**：`adb shell input keyevent KEYCODE_HOME` 把 DSH GO 退到后台 → ~10 秒后 console 000、进程全 `D`；`adb shell monkey -p io.github.ccch1mneyyy.dsh_app -c android.intent.category.LAUNCHER 1` 拉回前台 → 4 秒后进程回 `S`、console 200。
+- **结论**：不是 console 代码卡死，是华为 EMUI 把后台的 DSH GO 冻住（进程进 D 状态）。之前「设置页一开就卡死」是同一件事：用外置浏览器 `am start` 打开 8791 → DSH GO 被挤到后台 → 被冻 → 接口超时。
+- **用法**：控制台只在 DSH GO 前台时用（插件里的「打开控制台」走应用内 WebView）；要它在后台也活，得在系统里把 DSH GO 的「应用启动管理」设成手动管理 / 允许后台活动（电池优化白名单已 granted，但 EMUI 自己那套另算）。
+- **未做**：没有改手机系统设置（那是主人手机，没经他点头不动）。
