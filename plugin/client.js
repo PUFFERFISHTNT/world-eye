@@ -144,6 +144,45 @@ window.__ModuleLoader__.load({
 [data-we-alarm] b{color:#ef4444;}
 `
 
+    /* ── 2026-12-24 15:58 主人：「控制台能不能做到应用里面而不是外面开个浏览器」──
+       DSH Web 的左侧栏面板：注册 `sidebar.panellist`（图标入口）+ `main`（整页）
+       两个槽，同样的 id `world-eye`，侧栏点进去是整页 iframe，装本地控制台
+       （端口取 /api/world-eye/state 的 config.console.port，缺省 8791）。
+       DSH GO 2.3.3 的「网页岛」会把这个 main 面板放进应用内 WebView
+       （全部功能 › 插件 › 世界之眼），手机上不再跳外置浏览器。 */
+    const ConsoleIcon = ({ size }) => h('span', {
+      style: {
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        width: size || 20, height: size || 20,
+        fontSize: Math.round((size || 20) * 0.82), lineHeight: 1,
+      },
+      'aria-hidden': 'true',
+    }, '◉')
+
+    function ConsoleFrame() {
+      const [port, setPort] = React.useState(0)
+      React.useEffect(() => {
+        let alive = true
+        jget('/state').then((r) => {
+          const p = Number(r?.config?.console?.port) || 8791
+          if (alive) setPort(p)
+        }).catch(() => { if (alive) setPort(8791) })
+        return () => { alive = false }
+      }, [])
+      if (!port) {
+        return h('div', { 'data-we-console-loading': '', style: { padding: '24px', opacity: 0.65, fontSize: '13px' } },
+          '正在打开控制台…')
+      }
+      return h('div', {
+        'data-we-console-frame': '',
+        style: { display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: 0, flex: 1 },
+      }, h('iframe', {
+        src: `http://127.0.0.1:${port}/`,
+        title: '世界之眼控制台',
+        style: { flex: 1, width: '100%', height: '100%', minHeight: 0, border: 0 },
+      }))
+    }
+
     function Panel() {
       const [st, setSt] = React.useState(null)
       const [cfg, setCfg] = React.useState(null)
@@ -918,6 +957,15 @@ window.__ModuleLoader__.load({
         slots.inject('settings.section', () => slots.register(
           { name: 'settings.section', id: 'world-eye', order: 31, label: '世界之眼' },
           () => h(Panel),
+        ))
+        /* 侧栏入口 + 整页控制台（DSH Web 左边点「世界之眼」、DSH GO 网页岛都走这儿） */
+        slots.inject('main', () => slots.register(
+          { name: 'main', key: 'world-eye' },
+          () => h(ConsoleFrame),
+        ))
+        slots.inject('sidebar.panellist', () => slots.register(
+          { name: 'sidebar.panellist', id: 'world-eye', order: 20, label: '世界之眼' },
+          (props) => h(ConsoleIcon, props),
         ))
         // 输入框右边、模型选择旁边那颗「汐」开关；老宿主没有这个槽就安静跳过
         try {
