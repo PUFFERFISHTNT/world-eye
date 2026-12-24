@@ -591,7 +591,8 @@ export function attachDshGo({ ctx, world, sessionPersona, say = () => {} }) {
               result: async () => {
                 const r = await relaySetSettings(conf, { relayOnly: on })
                 if (!r.ok) return { toast: w.doorSaveFailed }
-                return [{ refresh: true }, { toast: on ? w.doorSavedOn : w.doorSavedOff }]
+                /* 延后结果只允许 insert / copy / toast / patch（协议 §4.7）：refresh 会被桥拒掉并记 violation。 */
+                return [{ patch: { relayOnly: on ? 'on' : 'off' } }, { toast: on ? w.doorSavedOn : w.doorSavedOff }]
               },
             }
           },

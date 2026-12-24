@@ -228,4 +228,18 @@ test('门房面板：只走中继开关 —— data 读 /v1/settings，v2 有 op
   const act = regs.panels.get('door').actions.setRelayOnly({}, { locale: 'zh-CN', value: { value: 'on' } })
   assert.equal(act.pending.label, '保存中')
   assert.equal(typeof act.result, 'function')
+  // 延后结果只允许 insert / copy / toast / patch：refresh 会被桥拒掉（/runtime/effects/0 + violation）。
+  const oldFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url: String(url), init })
+    return new Response(JSON.stringify({ ok: true, settings: { relayOnly: true } }), { status: 200 })
+  }
+  try {
+    const effects = await act.result()
+    assert.equal(effects.some((e) => e.type === 'refresh' || e.refresh !== undefined), false)
+    assert.deepEqual(effects[0], { patch: { relayOnly: 'on' } })
+    assert.ok(effects.some((e) => e.toast))
+  } finally {
+    globalThis.fetch = oldFetch
+  }
 })

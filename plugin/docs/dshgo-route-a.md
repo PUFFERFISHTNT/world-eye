@@ -112,3 +112,23 @@
 - **结论**：不是 console 代码卡死，是华为 EMUI 把后台的 DSH GO 冻住（进程进 D 状态）。之前「设置页一开就卡死」是同一件事：用外置浏览器 `am start` 打开 8791 → DSH GO 被挤到后台 → 被冻 → 接口超时。
 - **用法**：控制台只在 DSH GO 前台时用（插件里的「打开控制台」走应用内 WebView）；要它在后台也活，得在系统里把 DSH GO 的「应用启动管理」设成手动管理 / 允许后台活动（电池优化白名单已 granted，但 EMUI 自己那套另算）。
 - **未做**：没有改手机系统设置（那是主人手机，没经他点头不动）。
+
+## 十二、插件详情「原生界面 · 3 项有误」三条查清（12-25 04:1x 门房班 · 0.1.19）
+
+- **真机展开**：插件详情 → 原生界面 → 问题列表（三条原话）：
+  1. **动作格式不对，已略过** — `/runtime/door/runtime/effects/0`
+  2. **插件已停用或找不到** — `/runtime/world-eye-strip`
+  3. **出错 2 次** — `/runtime/violation`
+- **对照 `package.json` 的 `dshGo.contributes`：没有丢项**。声明的原生入口全部注册，桥接一条 `no-handler` 都没报：
+  - `composer.actions` 2 条：`xi`（`on('xi')` 注册，`lib/host/dshgo.mjs` 465 行）、`open-door`（静态 effect `open panel:door`）；
+  - `composer.tools` 1 条：`open-memory`（`panel: "memory"` → 静态 effect `open panel:memory`）；
+  - `composer.strip` 1 条：`world-eye-strip`（`strip('world-eye-strip', …)`，601 行）；
+  - `panels` 4 条：`memory` / `devices` / `tasks` / `door`（`panel(...)` 四处都在：494 / 534 / 540 / 548 行）；
+  - `settings.items` 4 条：四个 panel 都有。
+  - 详情页 5 个开关（输入框按钮 / 状态条 / 面板 / 加号面板 / 设置项）都开着。
+- **逐条根因**：
+  1. **真 bug（0.1.19 新增的 `setRelayOnly`）**：`door` 面板的 `setRelayOnly` 走延后结果（`pending` + `result`），`result` 返回 `[{ refresh: true }, { toast }]`。DSH GO 桥接（`dsh-go-bridge/lib/native/effects.js`）规定**延后结果只允许 insert / copy / toast / patch**（`DEFERRED_TYPES`），`refresh` 不在内 → 被拒：`path /runtime/effects/0`（数组第 0 项）、`code bad-effect`、`violation: true`（「动作格式不对，已略过」）；App 再套 `/runtime/door` 前缀 → 显示 `/runtime/door/runtime/effects/0`。后果：点「只走中继 / 飞书 + 中继」toast 照弹，但 `refresh` 被丢（面板靠 4 秒轮询 `DOOR_POLL_MS` 自然刷回来，所以肉眼看不出来）。
+  2. **重装残留（App 本次运行内存）**：App 的 `NativeDiagnosticsController`（`lib/plugins/native/native_state.dart`）只在本运行内记、不持久化、不自动清。0.1.18→0.1.19 重装那一刻，旧 `world-eye-strip` feed 被桥 `feed.stop("not-found")`，App 收到 `DshGoEnded(not-found)` 记一条（「插件已停用或找不到」），之后一直留着。当前状态条正常（对话页「世界之眼 关 · 设备 1/2 在线」）。0.1.18 时那条「1 项有误」就是同一类重装残留。
+  3. **和 ① 同源**：桥 `core.violation()` 每收到一次非法 deferred 效果就 `h.total++`，挂一条 `/runtime/violation`（「出错 N 次」）。0.1.19 真机点「只走中继」开一次、点回关一次（03:5x 自验），正好 2 次 →「出错 2 次」。`LIMITS.violationsToDegrade = 5`，2/5 没降级；**同一动作再点 3 次就会 degraded（原生界面整块关掉直到插件重载）**。
+- **修法（0.1.20）**：`setRelayOnly` 的 deferred 结果里 `{ refresh: true }` 改成 `{ patch: { relayOnly: on ? 'on' : 'off' } }`（patch 在延后白名单里，且 v2 options 的 selected 绑 `data.relayOnly`，当场把单选刷对；4 秒轮询照旧兜底）。`send` 的 deferred 结果 `[{ patch: { draft: '' } }, { toast }]` 都在白名单内，没问题。
+- **清显示**：重装 0.1.20 让插件重载 → 桥 `#resetHealth` 清掉 `/runtime/violation`；App 内存里那两条旧 diagnostics（①②）要**杀掉进程重开 DSH GO** 才消失，重开后原生界面应显示「正常」。
