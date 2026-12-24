@@ -42,6 +42,7 @@ import * as syncMod from './sync.mjs'
 import * as guard from './guard.mjs'
 import * as review from './review.mjs'
 import { buildTagIndex, normalizeTags, tagNotes, tagKey } from './tags.mjs'
+import { readDoorRelayConfig, relaySend } from './door-relay.mjs'
 import { retentionOf, strengthOf, wantsNumber, hasAnswerNumber, isStateQuery, freshnessOf } from './memory-rank.mjs'
 import {
   CHANNEL_KEYS, appraise as appraiseMood, arousalOf as moodArousalOf, carryFromValue,
@@ -4597,6 +4598,18 @@ export function createWorld({ home = '', log = () => {}, readOnlyRanker = false 
       r = await bot.sendText(b.openId, parsed.text)
     }
     if (r.ok && parsed.text) logComms(parsed.text, { kind: 'feishu' })
+    /* 2026-12-25 门房对话中继：在岸门房这一班的回话也往 VPS 中继发一份 ——
+       手机 DSH GO「门房」面板才看得到（走我们自己的服务器，不经过飞书）。
+       只镜像门房这一班（wakeRole === 'door'），系统通知不进面板；发不出去不影响飞书这条。 */
+    if (r.ok && parsed.text && wakeRole === 'door') {
+      try {
+        const relayConf = readDoorRelayConfig(root)
+        if (relayConf) {
+          const rr = await relaySend(relayConf, { from: 'door', text: parsed.text })
+          if (!rr.ok) logLine(`门房中继：回话没镜像过去（${rr.error || '未知'}）`)
+        }
+      } catch (e) { logLine(`门房中继：回话镜像出错 ${e?.message || e}`) }
+    }
     logLine(`飞书机器人：${r.ok ? '已发' : `没发出去（${r.error}）`} ${String(parsed.text || '[表情]').slice(0, 40).replace(/\n/g, ' ')}`)
     const stickers = []
     if (!off) for (const tag of parsed.tags) stickers.push(await sendSticker(tag))

@@ -16,6 +16,22 @@ Linux VPS 的设备目录、可选的会话中继和任务权威。设备目录�
 | POST | `/.dsh-mesh/v1/tasks/dispatch` | 管理员派发 |
 | POST | `/.dsh-mesh/v1/agent/{claim,renew,finish}` | 设备认领、续约或回传 |
 
+## 门房对话中继（Door Relay，独立小服务，默认 127.0.0.1:8095）
+
+手机 DSH GO 的「门房」面板和 Mac 的门房值守之间的消息中转（2026-12-25，主人第二问：消息走我们自己的服务器，不经过飞书）。它是独立进程 `src/door-relay-server.mjs`，和 8091 的设备目录不共用进程与令牌；数据是一份 append-only 的 JSONL（`/var/lib/world-eye-door-relay/messages.jsonl`），seq 从 1 起。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | `/v1/health` | 活着没有（不需要令牌） |
+| POST | `/v1/messages` | `{from:"owner"\|"door", text, id?}` 发一条；同 `id` 幂等 |
+| GET | `/v1/messages?since=<seq>&limit=&from=&wait=&tail=` | 拉 `seq` 之后的消息；`wait` 最长 25 秒长轮询，`tail=n` 取最后 n 条 |
+
+- 鉴权：`Authorization: Bearer <token>`（或 `?token=`），令牌在 `/etc/world-eye-door-relay/token`，没有就拒起。
+- 响应：`{ok, messages:[{seq,id,from,text,at}], lastSeq, now}`；`lastSeq` 是账本最大 seq（不受 from 过滤影响）。
+- 文本上限 4000 字（Unicode 码点），body 上限 32 KiB；`limit` 缺省 50、最多 200。
+- 公网走 nginx：`deploy/nginx/door-relay-routes.conf`（`/door-relay/` → `127.0.0.1:8095/`，另在 http 块加 `limit_req_zone … zone=door_relay:10m rate=120r/m;`）。
+- 客户端在插件里：`lib/door-relay.mjs`（`readDoorRelayConfig` / `relaySend` / `relayFetch`），配置 `<world-eye>/state/door-relay.json` = `{ "url": "https://<host>/door-relay", "token": "…" }`。
+
 ## 跨网连接到已配对的 DSH 会话
 
 在每台已安装插件的电脑，用该设备的账户运行 `node scripts/prepare-paired-relay.mjs --install /absolute/world-eye-install --origin https://device.example.invalid`。工具读取已有的配对 UUID，在该安装的 `world-eye/state/paired-relay-host.json` 保存两条随机密钥，只在终端输出 VPS 需要的两个摘要；用同一地址重跑不会换密钥或设备身份。将各台输出的 `routes` 合并到 `/etc/world-eye-paired-relay/routes.json`。文件归 `world-eye-relay` 账户、权限为 `0600`；它不包含 DSH 凭据。该账户使用 `systemd/world-eye-paired-relay.service` 运行，默认只监听 `127.0.0.1:8094`。将 `deploy/nginx/paired-relay-routes.conf` 加入设备 HTTPS 虚拟主机，先运行 `nginx -t` 再重载。关闭这个路由可以独立退回 Wi-Fi。

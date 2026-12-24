@@ -1,0 +1,22 @@
+[Unit]
+Description=World Eye Door Relay (DSH GO 门房 panel <-> Mac door attendant)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/world-eye-door-relay
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/world-eye-door-relay/src/door-relay-server.mjs --port 8095 --data /var/lib/world-eye-door-relay --token-file /etc/world-eye-door-relay/token
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/world-eye-door-relay
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

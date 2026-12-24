@@ -24,6 +24,7 @@ import { readMemoryRemoteBinding, readRemoteMemoryView } from './memory-remote.m
 import { taskAuthority } from '../collab-authority.mjs'
 import { pullPairedAll, readPairMemoryCache } from './persona-pull.mjs'
 import { readPersonaPackState } from './persona-pack.mjs'
+import { readDoorRelayConfig, relayFetch, relaySend, relayClock } from '../door-relay.mjs'
 
 const RECENT = 12
 const PROJECTION_MAX = 1800
@@ -35,7 +36,17 @@ const clipText = (value, max) => [...String(value ?? '').trim()].slice(0, max).j
 
 const WORDS = {
   zh: {
-    memory: '她记得什么', devices: '设备', tasks: '任务',
+    memory: '她记得什么', devices: '设备', tasks: '任务', door: '门房',
+    doorHint: '走我们自己的 VPS 中继（不经过飞书）',
+    doorState: '中继', doorCount: '消息', doorEmpty: '还没有消息',
+    doorUnconfigured: '还没配中继：world-eye/state/door-relay.json 里写 url 和 token',
+    doorUnconfiguredShort: '还没配中继',
+    doorOffline: (err) => `中继连不上：${err}`,
+    doorOnline: (seq) => `已连上 · 水位 ${seq}`,
+    doorYou: '我', doorMe: '汐',
+    doorDraftLabel: '说一句', doorDraftPlaceholder: '打一句话给门房…', doorSend: '发送',
+    doorEmptyDraft: '先写一句再发', doorSending: '发送中', doorSent: '已发出', doorSendFailed: '没发出去（看网络或中继）',
+    doorRefresh: '刷新',
     recent: '最近记下的', recentCount: '最近记下的', updated: '投影更新',
     noProjection: '她还没写过记忆投影（memory/projection.md 还没有）。',
     refresh: '刷新', copy: '复制投影', copied: '投影已复制',
@@ -56,7 +67,17 @@ const WORDS = {
     status: { queued: '排队', pending: '排队', running: '在跑', claimed: '在跑', done: '完成', failed: '失败', cancelled: '取消', canceled: '取消', 'awaiting-review': '待审', 'outcome-unknown': '结果不明', unknown: '未知' },
   },
   en: {
-    memory: 'What she remembers', devices: 'Devices', tasks: 'Tasks',
+    memory: 'What she remembers', devices: 'Devices', tasks: 'Tasks', door: 'Door',
+    doorHint: 'Via our own VPS relay (not Feishu)',
+    doorState: 'Relay', doorCount: 'Messages', doorEmpty: 'No messages yet',
+    doorUnconfigured: 'Relay not configured: set url and token in world-eye/state/door-relay.json',
+    doorUnconfiguredShort: 'Relay not configured',
+    doorOffline: (err) => `Relay unreachable: ${err}`,
+    doorOnline: (seq) => `Connected · seq ${seq}`,
+    doorYou: 'Me', doorMe: 'Xi',
+    doorDraftLabel: 'Say something', doorDraftPlaceholder: 'Type a message to the door…', doorSend: 'Send',
+    doorEmptyDraft: 'Write something first', doorSending: 'Sending', doorSent: 'Sent', doorSendFailed: 'Not sent (check network or relay)',
+    doorRefresh: 'Refresh',
     recent: 'Recent', recentCount: 'Recent', updated: 'Updated',
     noProjection: 'She has not written a memory projection yet.',
     refresh: 'Refresh', copy: 'Copy projection', copied: 'Projection copied',
@@ -349,6 +370,61 @@ export function stripData({ root, sessionPersona, sessionId, locale }) {
   return { text: [...[persona, tail].filter(Boolean).join(' · ')].slice(0, 24).join(''), icon: 'sparkle' }
 }
 
+/* ─────────────── 门房对话（VPS 中继） ─────────────── */
+
+const DOOR_ROWS = 20
+const DOOR_POLL_MS = 4000
+
+/** 门房面板的视图（v2：能输入、能提交）。老 App 没有 textField/form 就退回只读 v1。 */
+export function doorView(locale, caps = {}) {
+  const w = words(locale)
+  const hasInput = Array.isArray(caps?.components) && caps.components.includes('textField') && caps.components.includes('form')
+  if (!hasInput) {
+    return {
+      v: 1, type: 'stack', title: w.door, children: [
+        { type: 'text', text: w.doorHint },
+        { type: 'list', items: { $: 'data.messages' } },
+        { type: 'actions', items: [{ label: w.doorRefresh, icon: 'refresh', action: 'refresh' }] },
+      ],
+    }
+  }
+  return {
+    v: 2,
+    type: 'stack',
+    title: w.door,
+    children: [
+      { type: 'text', text: w.doorHint, tone: 'muted' },
+      { type: 'keyValue', items: [[w.doorState, { $: 'data.state' }], [w.doorCount, { $: 'data.count' }]] },
+      { type: 'list', items: { $: 'data.messages' } },
+      {
+        type: 'form', submit: 'send', submitLabel: w.doorSend,
+        children: [
+          { type: 'textField', label: w.doorDraftLabel, bind: 'data.draft', placeholder: w.doorDraftPlaceholder, multiline: true, maxLines: 4, maxLength: 1000 },
+        ],
+      },
+      { type: 'actions', items: [{ label: w.doorRefresh, icon: 'refresh', action: 'refresh' }] },
+    ],
+  }
+}
+
+/**
+ * 门房面板的数据：读中继的最后 20 条消息（owner = 主人，door = 门房）。
+ * 不带 `draft`：用户正在输入时不能被 4 秒一次的推送盖掉。
+ */
+export async function doorData({ root, locale, fetchImpl } = {}) {
+  const w = words(locale)
+  const conf = readDoorRelayConfig(root)
+  if (!conf) return { state: w.doorUnconfigured, count: '0', messages: [] }
+  const r = await relayFetch(conf, { tail: DOOR_ROWS }, { fetchImpl })
+  if (!r.ok) return { state: w.doorOffline(r.error || 'http'), count: '0', messages: [] }
+  const rows = (r.messages || []).map((m) => ({
+    title: clip(m.text, 160),
+    subtitle: `${m.from === 'owner' ? w.doorYou : w.doorMe} · ${relayClock(m.at, locale)}`,
+    trailing: '',
+  }))
+  return { state: w.doorOnline(r.lastSeq), count: String(rows.length), messages: rows }
+}
+
 /* ─────────────── 挂上桥接 ─────────────── */
 
 /**
@@ -443,6 +519,44 @@ export function attachDshGo({ ctx, world, sessionPersona, say = () => {} }) {
         view: (scope, caps) => tasksView(caps?.locale),
         data: feed((scope, caps) => tasksData(root, caps?.locale)),
         actions: { refresh: () => ({ refresh: true }) },
+      })
+
+      /* 门房对话（2026-12-25）：手机面板 ↔ VPS 中继 ↔ Mac 门房值守，不经过飞书。
+         发消息是联网动作，超过 3 秒窗口 —— 用延后效果（pending + result）。 */
+      dshGo.panel('door', {
+        view: (scope, caps) => doorView(caps?.locale, caps),
+        data: (scope, emit, caps) => {
+          let stopped = false
+          const load = async () => {
+            try {
+              const data = await doorData({ root, locale: caps?.locale })
+              if (!stopped) emit(data)
+            } catch { /* 一次读失败，下次轮询再来 */ }
+          }
+          void load()
+          const timer = setInterval(() => { void load() }, DOOR_POLL_MS)
+          timer.unref?.()
+          return () => { stopped = true; clearInterval(timer) }
+        },
+        actions: {
+          refresh: () => ({ refresh: true }),
+          send: (scope, event) => {
+            const w = words(event?.locale)
+            const values = event?.value?.values || {}
+            const text = String(values['data.draft'] ?? '').trim()
+            if (!text) return { toast: w.doorEmptyDraft }
+            const conf = readDoorRelayConfig(root)
+            if (!conf) return { toast: w.doorUnconfiguredShort }
+            return {
+              pending: { label: w.doorSending, timeoutMs: 20000 },
+              result: async () => {
+                const r = await relaySend(conf, { from: 'owner', text })
+                if (!r.ok) return { toast: w.doorSendFailed }
+                return [{ patch: { draft: '' } }, { toast: w.doorSent }]
+              },
+            }
+          },
+        },
       })
 
       dshGo.strip('world-eye-strip', feed((scope, caps) => stripData({

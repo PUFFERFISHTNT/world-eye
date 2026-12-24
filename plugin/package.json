@@ -1,6 +1,6 @@
 {
   "name": "dsh-world-eye",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "世界之眼：用于 DSH 的自托管协作插件，提供设备配对、任务、记忆与本机控制台。",
   "keywords": [
     "dsh",
@@ -84,6 +84,18 @@
             "type": "open",
             "page": "panel:memory"
           }
+        },
+        {
+          "id": "open-door",
+          "label": {
+            "zh": "门房",
+            "en": "Door"
+          },
+          "icon": "chat",
+          "effect": {
+            "type": "open",
+            "page": "panel:door"
+          }
         }
       ],
       "composer.strip": [
@@ -147,6 +159,24 @@
           "backends": [
             "*"
           ]
+        },
+        {
+          "id": "settings-door",
+          "group": "plugins",
+          "kind": "panel",
+          "label": {
+            "zh": "世界之眼·门房",
+            "en": "Door"
+          },
+          "subtitle": {
+            "zh": "走 VPS 中继和门房说话（不经过飞书）",
+            "en": "Talk to the door via the VPS relay"
+          },
+          "icon": "chat",
+          "panel": "door",
+          "backends": [
+            "*"
+          ]
         }
       ],
       "panels": [
@@ -181,6 +211,18 @@
             "en": "Tasks"
           },
           "icon": "list",
+          "placement": [
+            "session.tab",
+            "features"
+          ]
+        },
+        {
+          "id": "door",
+          "title": {
+            "zh": "门房",
+            "en": "Door"
+          },
+          "icon": "chat",
           "placement": [
             "session.tab",
             "features"
