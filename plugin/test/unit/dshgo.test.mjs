@@ -14,15 +14,20 @@ const tmp = (t) => {
   return d
 }
 
-test('dshGo 清单：两个胶囊 + 状态条 + 三个面板，id 全插件唯一', () => {
+test('dshGo 清单：两个胶囊 + 状态条 + 三个面板 + 三个设置入口，id 全插件唯一', () => {
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
   const m = pkg.dshGo
   assert.equal(m.v, 1)
-  const all = [...m.contributes['composer.actions'], ...m.contributes['composer.strip'], ...m.contributes.panels]
+  const all = [...m.contributes['composer.actions'], ...m.contributes['composer.strip'], ...m.contributes['settings.items'], ...m.contributes.panels]
   assert.equal(new Set(all.map((x) => x.id)).size, all.length)
   assert.deepEqual(m.contributes['composer.actions'].map((x) => x.id), ['xi', 'open-memory'])
   assert.deepEqual(m.contributes.panels.map((p) => p.id), ['memory', 'devices', 'tasks'])
   assert.equal(m.contributes.panels.every((p) => p.placement.includes('session.tab')), true)
+  const settings = m.contributes['settings.items']
+  const panelIds = new Set(m.contributes.panels.map((p) => p.id))
+  assert.equal(settings.length, 3)
+  assert.equal(settings.every((s) => s.group === 'plugins' && s.kind === 'panel' && panelIds.has(s.panel)), true)
+  assert.deepEqual(settings.map((s) => s.panel), ['memory', 'devices', 'tasks'])
 })
 
 test('她记得什么：投影去注释、去井号；最近记下的带 kind 与日期', async (t) => {

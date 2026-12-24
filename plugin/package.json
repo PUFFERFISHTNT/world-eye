@@ -93,6 +93,62 @@
           "panel": "memory"
         }
       ],
+      "settings.items": [
+        {
+          "id": "settings-memory",
+          "group": "plugins",
+          "kind": "panel",
+          "label": {
+            "zh": "世界之眼·记忆",
+            "en": "Memories"
+          },
+          "subtitle": {
+            "zh": "她记得什么：记忆投影与最近记下的",
+            "en": "Memory projection and recent notes"
+          },
+          "icon": "book",
+          "panel": "memory",
+          "backends": [
+            "*"
+          ]
+        },
+        {
+          "id": "settings-devices",
+          "group": "plugins",
+          "kind": "panel",
+          "label": {
+            "zh": "世界之眼·设备",
+            "en": "Devices"
+          },
+          "subtitle": {
+            "zh": "这台设备与协同里的设备",
+            "en": "This device and paired peers"
+          },
+          "icon": "computer",
+          "panel": "devices",
+          "backends": [
+            "*"
+          ]
+        },
+        {
+          "id": "settings-tasks",
+          "group": "plugins",
+          "kind": "panel",
+          "label": {
+            "zh": "世界之眼·任务",
+            "en": "Tasks"
+          },
+          "subtitle": {
+            "zh": "派出去的任务与状态",
+            "en": "Dispatched tasks and their status"
+          },
+          "icon": "list",
+          "panel": "tasks",
+          "backends": [
+            "*"
+          ]
+        }
+      ],
       "panels": [
         {
           "id": "memory",
