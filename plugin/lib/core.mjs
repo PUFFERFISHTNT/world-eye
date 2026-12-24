@@ -4566,9 +4566,9 @@ export function createWorld({ home = '', log = () => {}, readOnlyRanker = false 
     return { file, staticFile, up }
   }
 
-  const feishuSay = async (text) => {    const c = cfg()
+  const feishuSay = async (text) => {
+    const c = cfg()
     const b = c.feishu?.bot || {}
-    if (!b.enabled) return { ok: false, skipped: 'bot-disabled' }
     const parsed = splitStickers(text)
     const off = parsed.tags.some((t) => STICKER_OFF.has(String(t).toLowerCase()))
     if (!off && !parsed.tags.length && parsed.text) {
@@ -4576,14 +4576,26 @@ export function createWorld({ home = '', log = () => {}, readOnlyRanker = false 
       if (auto) { parsed.tags = [auto]; parsed.auto = auto }
     }
     if (!parsed.text && !parsed.tags.length) return { ok: false, error: '正文是空的' }
+    // 2026-11-06 18:4x 主人：「这个收到信息的卡片，现在说出海，但是卡片显示说在岸」
+    // 身份判断收进 resolveWakeRole()（见文件上方）：先看登记簿里本进程自己那条，再退回环境变量。
+    const wakeRole = resolveWakeRole()
+    /* 2026-12-25 主人：「加一个只走中继不回飞书的开关」。config.json 的 door.relayOnly=true 时，
+       在岸门房这一班的回话只发 VPS 中继（手机 DSH GO「门房」面板看得到），一条都不发飞书。
+       放在 bot.enabled 前面：只走中继时飞书 bot 开没开都不影响回话。 */
+    if (wakeRole === 'door' && c.door?.relayOnly === true) {
+      if (!parsed.text) return { ok: true, skipped: 'sticker-only' }
+      const relayConf = readDoorRelayConfig(root)
+      if (!relayConf) return { ok: false, error: 'door-relay: 没有配置' }
+      const rr = await relaySend(relayConf, { from: 'door', text: parsed.text })
+      logLine(`门房只走中继：${rr.ok ? `已发 seq ${rr.seq ?? '?'}` : `没发出去（${rr.error || '未知'}）`} ${String(parsed.text).slice(0, 40).replace(/\n/g, ' ')}`)
+      return rr.ok ? { ok: true, via: 'relay', seq: rr.seq } : { ok: false, error: String(rr.error || 'relay-send-failed') }
+    }
+    if (!b.enabled) return { ok: false, skipped: 'bot-disabled' }
     // 主人 2026-11-02：「发给我的信息走卡片，纯文本那些加粗就变成符号了」。
     // 默认走 interactive 卡片（markdown 元素），失败再回落纯文本；feishu.bot.card=false 关掉。
     // 2026-11-02 13:2x 主人：「在岸回复类的消息和醒来回复类的消息也做一个样式区分卡片」
     //   —— 同一套 sendMarkdownCard，按这一轮的身份换标题颜色和脚注：
     //   在岸=蓝、出海=青绿。认卡片就知道是在跟哪一班的我说。
-    // 2026-11-06 18:4x 主人：「这个收到信息的卡片，现在说出海，但是卡片显示说在岸」
-    // 身份判断收进 resolveWakeRole()（见文件上方）：先看登记簿里本进程自己那条，再退回环境变量。
-    const wakeRole = resolveWakeRole()
     const skin = wakeRole === 'door'
       ? { title: '潮信 · 在岸', template: 'blue', note: '在岸 · 主人在' }
       : wakeRole

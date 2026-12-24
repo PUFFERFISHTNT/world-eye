@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import {
-  attachDshGo, devicesData, memoryData, memorySourceData, memorySourceLines, memoryView, meshTaskRows,
-  plainProjection, stripData, stripHtmlComments, tasksData,
+  attachDshGo, devicesData, doorData, doorView, memoryData, memorySourceData, memorySourceLines, memoryView,
+  meshTaskRows, plainProjection, stripData, stripHtmlComments, tasksData,
 } from '../../lib/host/dshgo.mjs'
 
 const tmp = (t) => {
@@ -14,20 +14,28 @@ const tmp = (t) => {
   return d
 }
 
-test('dshGo 清单：两个胶囊 + 状态条 + 三个面板 + 三个设置入口，id 全插件唯一', () => {
+test('dshGo 清单：两个胶囊（上限 2）+ 一个加号面板工具 + 状态条 + 四个面板 + 四个设置入口，id 全插件唯一', () => {
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
   const m = pkg.dshGo
   assert.equal(m.v, 1)
-  const all = [...m.contributes['composer.actions'], ...m.contributes['composer.strip'], ...m.contributes['settings.items'], ...m.contributes.panels]
+  const all = [
+    ...m.contributes['composer.actions'], ...m.contributes['composer.tools'], ...m.contributes['composer.strip'],
+    ...m.contributes['settings.items'], ...m.contributes.panels,
+  ]
   assert.equal(new Set(all.map((x) => x.id)).size, all.length)
-  assert.deepEqual(m.contributes['composer.actions'].map((x) => x.id), ['xi', 'open-memory'])
-  assert.deepEqual(m.contributes.panels.map((p) => p.id), ['memory', 'devices', 'tasks'])
+  // 桥接对 composer.actions 的上限是 2/插件（manifest.js LIMITS.perPlugin）：超了第 3 个直接丢，
+  // 所以「她记得什么」改挂 composer.tools（加号面板），门房胶囊留在胶囊行。
+  assert.deepEqual(m.contributes['composer.actions'].map((x) => x.id), ['xi', 'open-door'])
+  assert.ok(m.contributes['composer.actions'].length <= 2)
+  assert.deepEqual(m.contributes['composer.tools'].map((x) => x.id), ['open-memory'])
+  assert.equal(m.contributes['composer.tools'][0].panel, 'memory')
+  assert.deepEqual(m.contributes.panels.map((p) => p.id), ['memory', 'devices', 'tasks', 'door'])
   assert.equal(m.contributes.panels.every((p) => p.placement.includes('session.tab')), true)
   const settings = m.contributes['settings.items']
   const panelIds = new Set(m.contributes.panels.map((p) => p.id))
-  assert.equal(settings.length, 3)
+  assert.equal(settings.length, 4)
   assert.equal(settings.every((s) => s.group === 'plugins' && s.kind === 'panel' && panelIds.has(s.panel)), true)
-  assert.deepEqual(settings.map((s) => s.panel), ['memory', 'devices', 'tasks'])
+  assert.deepEqual(settings.map((s) => s.panel), ['memory', 'devices', 'tasks', 'door'])
 })
 
 test('她记得什么：投影去注释、去井号；最近记下的带 kind 与日期', async (t) => {
@@ -101,7 +109,7 @@ test('attachDshGo：注册 5 个入口，视图能取、数据能推、汐胶囊
   }
   const ok = attachDshGo({ ctx, world: { root, recall: () => ({ records: [] }) }, sessionPersona })
   assert.equal(ok, true)
-  assert.deepEqual([...regs.panels.keys()], ['memory', 'devices', 'tasks'])
+  assert.deepEqual([...regs.panels.keys()], ['memory', 'devices', 'tasks', 'door'])
   assert.equal(regs.strips.has('world-eye-strip'), true)
   assert.equal(regs.handlers.has('xi'), true)
 
@@ -149,4 +157,45 @@ test('配对记忆来源：配了 Mac 就报水位；没配对点同步只回「
   attachDshGo({ ctx, world: { root: bare, recall: () => ({ records: [] }) } })
   const result = await regs.panels.get('memory').actions.sync({}, { locale: 'zh-CN' })
   assert.equal(result.toast, '这台设备还没配对 Mac 的共享记忆')
+})
+
+test('门房面板：没配中继就说没配；配了读最后 20 条；v2 有输入框、老 App 退回 v1', async (t) => {
+  const root = tmp(t)
+  assert.match((await doorData({ root, locale: 'zh-CN' })).state, /还没配中继/)
+  assert.equal(doorView('zh-CN', {}).v, 1)
+  assert.equal(doorView('zh-CN', { components: ['textField', 'form'] }).v, 2)
+
+  mkdirSync(join(root, 'state'), { recursive: true })
+  writeFileSync(join(root, 'state', 'door-relay.json'), JSON.stringify({ url: 'https://relay.example/door-relay', token: 'x'.repeat(24) }))
+  const calls = []
+  const fetchImpl = async (url, init) => {
+    calls.push({ url: String(url), init })
+    if (init?.method === 'POST') return new Response(JSON.stringify({ ok: true, seq: 3 }), { status: 200 })
+    return new Response(JSON.stringify({ ok: true, lastSeq: 3, messages: [
+      { seq: 2, from: 'owner', text: '在吗', at: Date.now() - 60_000 },
+      { seq: 3, from: 'door', text: '在', at: Date.now() },
+    ] }), { status: 200 })
+  }
+  const d = await doorData({ root, locale: 'zh-CN', fetchImpl })
+  assert.equal(d.messages.length, 2)
+  assert.equal(d.messages[0].title, '在吗')
+  assert.match(d.messages[0].subtitle, /^我 · /)
+  assert.match(d.messages[1].subtitle, /^汐 · /)
+  assert.match(d.state, /已连上 · 水位 3/)
+  assert.match(calls[0].url, /\/v1\/messages\?tail=20$/)
+  assert.equal(calls[0].init.headers.authorization, `Bearer ${'x'.repeat(24)}`)
+
+  // 中继连不上：不抛，给一行「中继连不上」
+  const off = await doorData({ root, locale: 'zh-CN', fetchImpl: async () => { throw new Error('offline') } })
+  assert.match(off.state, /中继连不上/)
+
+  // 面板的 send：没配置时只回一句 toast；配置了回 pending + result
+  const regs = { panels: new Map() }
+  const ctx = { inject: (deps, cb) => cb({ dshGo: { on: () => {}, panel: (id, def) => regs.panels.set(id, def), strip: () => {} } }) }
+  attachDshGo({ ctx, world: { root, recall: () => ({ records: [] }) } })
+  const empty = regs.panels.get('door').actions.send({}, { locale: 'zh-CN', value: { values: { 'data.draft': '  ' } } })
+  assert.equal(empty.toast, '先写一句再发')
+  const pending = regs.panels.get('door').actions.send({}, { locale: 'zh-CN', value: { values: { 'data.draft': '你好' } } })
+  assert.equal(pending.pending.label, '发送中')
+  assert.equal(typeof pending.result, 'function')
 })

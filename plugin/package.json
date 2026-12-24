@@ -1,6 +1,6 @@
 {
   "name": "dsh-world-eye",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "世界之眼：用于 DSH 的自托管协作插件，提供设备配对、任务、记忆与本机控制台。",
   "keywords": [
     "dsh",
@@ -74,18 +74,6 @@
           "icon": "sparkle"
         },
         {
-          "id": "open-memory",
-          "label": {
-            "zh": "她记得什么",
-            "en": "Memories"
-          },
-          "icon": "book",
-          "effect": {
-            "type": "open",
-            "page": "panel:memory"
-          }
-        },
-        {
           "id": "open-door",
           "label": {
             "zh": "门房",
@@ -96,6 +84,17 @@
             "type": "open",
             "page": "panel:door"
           }
+        }
+      ],
+      "composer.tools": [
+        {
+          "id": "open-memory",
+          "label": {
+            "zh": "她记得什么",
+            "en": "Memories"
+          },
+          "icon": "book",
+          "panel": "memory"
         }
       ],
       "composer.strip": [

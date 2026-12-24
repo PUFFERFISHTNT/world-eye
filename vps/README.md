@@ -31,6 +31,7 @@ Linux VPS 的设备目录、可选的会话中继和任务权威。设备目录�
 - 文本上限 4000 字（Unicode 码点），body 上限 32 KiB；`limit` 缺省 50、最多 200。
 - 公网走 nginx：`deploy/nginx/door-relay-routes.conf`（`/door-relay/` → `127.0.0.1:8095/`，另在 http 块加 `limit_req_zone … zone=door_relay:10m rate=120r/m;`）。
 - 客户端在插件里：`lib/door-relay.mjs`（`readDoorRelayConfig` / `relaySend` / `relayFetch`），配置 `<world-eye>/state/door-relay.json` = `{ "url": "https://<host>/door-relay", "token": "…" }`。
+- 只走中继不回飞书：`config.json` 的 `door.relayOnly: true`（控制台「设置 › 在岸」有开关，默认关）。开了以后门房这一班的回话、收到回执和交接汇报只发中继，一条都不发飞书。
 
 ## 跨网连接到已配对的 DSH 会话
 

@@ -2244,6 +2244,7 @@ const SETTINGS = [
     items: [
       { k: 'door.handover.softTokens', t: '交接线（token）', type: 'num', min: 20000, max: 900000, h: '默认 210000。到这条线只提醒换班，不会中途掐断；在岸窗口 1M，线只是信号。', def: 210000 },
       { k: 'door.handover.remindTokens', t: '第二次提醒线', type: 'num', min: 30000, max: 950000, h: '默认比交接线高 50000。', def: 260000 },
+      { k: 'door.relayOnly', t: '只走中继不回飞书', type: 'bool', h: '开了以后门房的回话只发 VPS 中继（手机「门房」面板看得到），一条都不发飞书。' },
     ],
   },
   {

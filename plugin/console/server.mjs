@@ -1955,6 +1955,7 @@ const WRITABLE = new Set([
   'budget.dailyCny', 'budget.warnRatio',
   // 门房交接线（2026-11-01 19:1x 主人：这类参数也搬进控制台）
   'door.handover.softTokens', 'door.handover.remindTokens',
+  'door.relayOnly',
   // 看片（2026-11-01 合并：B站 / 抖音共用一套；旧的 douyin.watchSeconds 只能读，不再写）
   'watch.seconds', 'watch.frames', 'watch.whisperModel',
   // 抖音（B站 那条路不在这里）
